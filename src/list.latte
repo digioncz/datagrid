@@ -1,0 +1,423 @@
+{var $sirka_action_tlacitka = 11}
+<style>
+
+    .csstransforms_ {
+        /* Abs positioning makes it not take up vert space */
+        position: absolute;
+        top: 0;
+        left: 0;
+
+        /* Border is the new background */
+        background: none;
+
+        /* Rotate from top left corner (not default) */
+        transform-origin: 0 0;
+        transform: rotate(90deg);
+    }
+    .col_data { position: relative; padding-right: 28px !important; }
+    .fathgrid th.sorted-asc::after { content:"▲";position:absolute;right: 0.4em;}
+    .fathgrid th.sorted-desc::after { content:"▼";position:absolute;right: 0.4em;}
+    .digionList { font-size: 14px !important; width: 100%; }
+
+    #digionList-strankovani .btn { margin-right: 2px; }
+    #digionList-strankovani td { vertical-align: middle; }
+
+    .table-responsive_ {
+        height: 800px;
+        overflow: scroll;
+    }
+    thead_ tr:nth-child(1) {
+        background: white;
+        position: sticky;
+        z-index: 10;
+    }
+
+
+    .row { width: 100%; }
+
+    .digionList tbody tr td { vertical-align: middle !important; }
+    .digionList tfoot tr td { vertical-align: middle !important; }
+    .digionList thead tr th { vertical-align: middle !important; }
+
+
+    {if $compactMode}
+        .digionList tbody tr td { padding: 3px 4px !important; }
+    {/if}
+</style>
+
+{if $list->includeJqueryUi == true}
+    <link rel="stylesheet" href="//code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css">
+    <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.js"></script>
+
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-ui-timepicker-addon/1.6.3/jquery-ui-timepicker-addon.min.js" integrity="sha512-s5u/JBtkPg+Ff2WEr49/cJsod95UgLHbC00N/GglqdQuLnYhALncz8ZHiW/LxDRGduijLKzeYb7Aal9h3codZA==" crossorigin="anonymous"></script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/jquery-ui-timepicker-addon/1.6.3/jquery-ui-timepicker-addon.min.css" integrity="sha512-LT9fy1J8pE4Cy6ijbg96UkExgOjCqcxAC7xsnv+mLJxSvftGVmmc236jlPTZXPcBRQcVOWoK1IJhb1dAjtb4lQ==" crossorigin="anonymous" />
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-ui-timepicker-addon/1.6.3/i18n/jquery-ui-timepicker-addon-i18n.min.js" integrity="sha512-t2ZIJH81Sh+SWSb4BuA9en4j6fwja+sYOEXbqoepD9lJ+efUGD94gSWqdmgQchGmPez2ojECq4Fm6bKMUAzIiQ==" crossorigin="anonymous"></script>
+{/if}
+
+
+<script>
+    $( document ).ready(function() {
+
+        // kdyz se pisou datumy, davaji se do jednoho pole
+        $(".filter_date_1, .filter_date_2").change(function() {
+
+            var datum1 = $(this).parent().find('.filter_date_1').val();
+            var datum2 = $(this).parent().find('.filter_date_2').val();
+
+            $(this).parent().find('.filter_date_sum').val(datum1+'||'+datum2);
+
+            console.log('zapisuju: '+datum1+'||'+datum2);
+
+        });
+
+
+        // datum bez casu
+        $( ".search_date" ).datepicker(
+            {
+                //defaultDate:  new Date($(this ).val())
+                dateFormat: 'yy-mm-dd'
+            }
+        ).on('changeDate', function (ev) {
+            $(this).change();
+        });
+
+        // datum s casem
+        $( ".search_datetime" ).datetimepicker({
+            //defaultDate:  new Date($(this ).val())
+            dateFormat: 'yy-mm-dd',
+            orientation: "bottom left"
+        }).on('changeDate', function (ev) {
+            $(this).change();
+        });
+
+
+        // check / uncheck all
+        $("#selectAll").click(function(){
+            $("input[type=checkbox]").prop('checked', $(this).prop('checked'));
+        });
+
+
+        // kliknut na hromadnou akci
+        $("#doGroupAction").click(function(e) {
+
+            // poslat jako formular na danou akci
+            var url_akce = $("#group_action_link option:selected").val();
+
+
+            if(url_akce == "") {
+                alert("Nebyla vybraná akce");
+                return false;
+            }
+
+            console.log(url_akce);
+
+            // najit vsechny ids
+            var ids = [];
+            $( ".ids" ).each(function() {
+                if($( this ).is(':checked')) {
+                    ids.push($(this).val());
+                }
+            });
+
+            console.log(ids);
+
+            // poslat
+            $.post( url_akce, {
+
+                ids: ids
+
+            })
+                .done(function( data ) {
+
+                    if(data.presmerovani) {
+                        window.location.replace(data.presmerovani);
+                    } else {
+
+                        $( ".ids" ).each(function() {
+                           $(this).prop( "checked", false );
+                        });
+
+                        alert("Akce byla provedena: "+data.hlaska);
+
+                    }
+
+                });
+
+        });
+
+    } );
+</script>
+
+
+<div class="row">
+{* formy se budou resit jednotlivima tlacitkama *}
+    {*link this*}
+<form class="digionList" method="get" action="{link this}">
+    {* pripravit parametry, ktere mame *}
+    {foreach $parameters as $k => $v}
+
+        {if is_array($v)}
+            {foreach $v as $k2 => $va}
+                <input type="hidden" name="{$k}[{$k2}]" value="{$va}" />
+            {/foreach}
+        {else}
+            <input type="hidden" name="{$k}" value="{$v}" />
+        {/if}
+
+    {/foreach}
+{*<a n:href="export!">export test</a>*}
+<table class="digionList table table-responsive table-hover table-bordered fathgrid">
+    <thead class="thead-light">
+
+    {var $pridat = 1}
+    {if count($group_actions) > 0}{php $pridat = 1}{/if}
+
+    <tr>
+        <td colspan="{php print count($columns)+$pridat}" style="text-align: right">Rychlé filtry: {foreach $quickFilters as $filtr}
+              <a class="btn btn-primary btn-sm" href="{plink this, 'quick-filter' => $filtr[0]}">zobrazit {$filtr[1]}</a>
+          {/foreach}</td>
+    </tr>
+
+    {var $zbyva_sirka = 100}
+    {if count($group_actions) > 0}{php $zbyva_sirka = $zbyva_sirka-2}{/if}
+    {if count($actions) > 0}{php $zbyva_sirka = $zbyva_sirka-($sirka_action_tlacitka*count($actions))}{/if}
+
+    {var $sirka_ciselny_sloupec = 6}
+    {var $sirka_date_sloupec = 12}
+    {var $sirka_date_range_sloupec = 20}
+
+    {var $columns_zbyva = count($columns)}
+
+
+    {* spocitat zname sloupce sloupec *}
+    {foreach $columns as $col}
+        {if $col->width}
+            {php $zbyva_sirka = $zbyva_sirka-$col->width}
+            {php $columns_zbyva--}
+        {elseif in_array($col->type, ['int', 'float'])}
+            {php $zbyva_sirka = $zbyva_sirka-$sirka_ciselny_sloupec}
+            {php $columns_zbyva--}
+        {elseif in_array($col->type, ['date'])}
+            {php $zbyva_sirka = $zbyva_sirka-$sirka_date_sloupec}
+            {php $columns_zbyva--}
+        {elseif in_array($col->type, ['date_range'])}
+            {php $zbyva_sirka = $zbyva_sirka-$sirka_date_range_sloupec}
+            {php $columns_zbyva--}
+        {/if}
+    {/foreach}
+
+
+    {* spocitat vsechny zbyvajici (textove) sloupec *}
+    {if $columns_zbyva > 0}
+        {php $sirka_textovy_sloupec = floor($zbyva_sirka/$columns_zbyva)}
+    {else}
+        {php $sirka_textovy_sloupec = $zbyva_sirka}
+    {/if}
+
+    <tr>
+        <th style="width: 2%; text-align: center;" n:if="count($group_actions) > 0">#</th>
+        {foreach $columns as $col}
+            {if $col->sort == true}
+                <th style="width: {if $col->width}{$col->width}{elseif in_array($col->type, ['int', 'float'])}{$sirka_ciselny_sloupec}{elseif in_array($col->type, ['date'])}{$sirka_date_sloupec}{elseif in_array($col->type, ['date_range'])}{$sirka_date_range_sloupec}{else}{$sirka_textovy_sloupec}{/if}%; height: 40px" class="col_data {if isset($parameters['sort']) && $parameters['sort'] == $col->col}sorted-{$parameters['sort_w']|lower}{/if}">
+                    {var $sort_w = 'ASC'} {* defaultni razeni *}
+
+                    {* pokud je to serazeno podle tohoto sloupce na kliknuti to chci obracene *}
+                    {if isset($parameters['sort']) && $parameters['sort'] == $col->col}
+                        {if $parameters['sort_w'] == 'ASC'}{var $sort_w = 'DESC'}{/if} {* opacne to funguje automaticky *}
+                    {/if}
+
+
+                    <a n:href="this, (expand)$parameters, 'sort' => $col->col, 'sort_w' => $sort_w"><span class="csstransforms">{$col->name}</span></a>
+                </th>
+            {else}
+                <th><span class="csstransforms">{$col->name}</span></th>
+            {/if}
+
+        {/foreach}
+        {if count($actions) > 0}
+            <th style="width: {php print $sirka_action_tlacitka*count($actions)}%; text-align: center;">Akce</th>
+        {/if}
+    </tr>
+
+    {* hledani v radku pod sloupcem *}
+    <tr>
+    {if $list->toolbarSearch}
+        <th style="text-align: center;" n:if="count($group_actions) > 0">
+            <input type="checkbox" id="selectAll" />
+        </th>
+
+        {foreach $columns as $col}
+            <th>
+                {if $col->filter}
+
+                    {* nastavit vychozi styl hledani podle nastaveni sloupce, ktere neni mozne uzivatelsky zmenit *}
+                    {if $list->toolbarSearchAdvanced == false or ($col->filter_type == "date_range" or $col->filter_type == "datetime_range")}
+                        <input type="hidden" name="stype[{$col->col}]" value="{$col->filter_mode}" />
+                    {else}
+                        {var $selected = ''}
+                        {if isset($filtrovani[$col->col])}{var $selected = $filtrovani[$col->col][1]}{/if}
+
+                        {* pokud chceme pokročilé hledání - vic typu *}
+                        <select name="stype[{$col->col}]" style="width: 100%; margin-bottom: 2px;">
+                            <option value="like" {if $selected == 'like'}selected{/if}>obsahuje</option>
+                            <option value="not_like" {if $selected == 'not_like'}selected{/if}>neobsahuje</option>
+                            <option value="same" {if $selected == 'same'}selected{/if}>je rovno</option>
+                            <option value="not_same" {if $selected == 'not_same'}selected{/if}>není rovno</option>
+
+                            {* pro cisla specialne *}
+                            {if $col->type == 'float'}
+                                <option disabled="disabled">----</option>
+                                <option value="smaller" {if $selected == 'smaller'}selected{/if}>menší (<)</option>
+                                <option value="smaller_equal" {if $selected == 'smaller_equal'}selected{/if}>menší či rovno (<=)</option>
+                                <option value="bigger" {if $selected == 'bigger'}selected{/if}>větší (>)</option>
+                                <option value="bigger_equal" {if $selected == 'bigger_equal'}selected{/if}>větší či rovno (>=)</option>
+                            {/if}
+
+                            {*<option value="is_null">není vyplněno</option>*}
+                            {*<option value="is_not_null">je vyplněno</option>*}
+                        </select>
+                    {/if}
+
+                    {if $col->filter_type == "input"}
+                        <input class="search_{$col->type}" style="width: 100%;" type="text" name="s[{$col->col}]" value="{if isset($filtrovani[$col->col])}{$filtrovani[$col->col][2]}{/if}" />
+                    {elseif $col->filter_type == "select"}
+                        <select class="search_{$col->type}" style="width: 100%;" name="s[{$col->col}]">
+                            {foreach $col->filter_data as $filter_id => $filter_option}
+                                <option {if isset($filtrovani[$col->col]) && $filtrovani[$col->col][2] == $filter_id}selected{/if} value="{$filter_id}">{$filter_option|noescape}</option>
+                            {/foreach}
+                        </select>
+                    {elseif $col->filter_type == "date_range" or $col->filter_type == "datetime_range"}
+                        {if isset($filtrovani[$col->col])}{php $cast_datum = explode('||', $filtrovani[$col->col][2])}{/if}
+                        <input class="filter_date_sum search_{$col->type}" type="hidden" name="s[{$col->col}]" value="{if isset($filtrovani[$col->col])}{$filtrovani[$col->col][2]}{/if}" />
+                        <input class="filter_date_1 search_{$col->type}" placeholder="datum{if $col->filter_type == "datetime_range"} a čas{/if} od" style="width: 100%;" type="text" value="{if isset($filtrovani[$col->col])}{$cast_datum[0]}{/if}" />
+                        <input class="filter_date_2 search_{$col->type}" placeholder="datum{if $col->filter_type == "datetime_range"} a čas{/if} do" style="width: 100%;" type="text" value="{if isset($filtrovani[$col->col])}{$cast_datum[1]}{/if}" />
+                    {/if}
+                {else}
+                    &nbsp;
+                {/if}
+            </th>
+        {/foreach}
+
+        <th n:if="count($actions) > 0" style="text-align: center"><input type="submit" name="filtrovat" class="btn btn-sm btn-success btn-xs" value="Filtrovat" /></th>
+    {/if}
+    </tr>
+
+    </thead>
+
+    {* data *}
+    <tbody>
+        {foreach $rows as $row}
+        <tr{if $rowClass} class="{$rowClass($row)|noescape}"{/if}>
+            <td n:if="count($group_actions) > 0" style="text-align: center;"><input type="checkbox" class="ids" name="ids[]" value="{$row->id}" /></td>
+            {foreach $columns as $col}
+                <td>
+                    {capture $hodnota}
+                    {if $col->renderer}
+                        {$col->renderer($row)|noescape} {* vlastni vypis - bez escapovani *}
+                    {elseif $col->format}
+                        {if in_array($col->type, ['date', 'datetime']) && $row[$col->col] instanceof \DateTime}{$row[$col->col]->format($col->format)}
+                        {else}
+                            {* pro formatovani to neni spravneho typu, vypiseme pokud je tam hodnota*}
+                            {if $row[$col->col] == '' or $row[$col->col] == null}{else}{$row[$col->col]} (!){/if}
+                        {/if}
+                    {else}
+                        {if $col->escaping}{$row[$col->col]} {* klasicky vypis s escapovanim *}
+                        {elseif $col->escaping == false}{$row[$col->col]|noescape}{/if} {* klasicky vypis bez escapovani *}
+                    {/if}
+                    {/capture}
+                    {$hodnota|noescape} {* vypsat *}
+                    {php $_POST['export'][$row->id][$col->col] = $hodnota} {* vlozit do pole kvuli exportu *}
+                </td>
+            {/foreach}
+
+            {* tlacitka (nesmi se pouzivat n:href makro ale plink na okdaz ven) *}
+            {if count($actions) > 0}
+                <td style="text-align: center;">
+                    {foreach $actions as $action}
+                        {var $hodnota_id = $row->id}
+                        {if isset($action->params['id'])}
+                            {var $hodnota_id = $row[$action->params['id']]}
+                        {/if}
+
+                        <a href="{plink $action->link $hodnota_id}" {if isset($action->params['onclick'])}onclick="{$action->params['onclick']|noescape}"{/if} class="{if isset($action->css_class)}{$action->css_class}{else}tlacitko{/if}">{$action->name}</a>
+                    {/foreach}
+                </td>
+            {/if}
+        </tr>
+        {/foreach}
+
+    </tbody>
+
+    <tfoot>
+    <tr n:if="count($group_actions) > 0">
+        <td colspan="{php print 1+count($actions)+count($columns)}">Všechny zakšrtnutné: <select id="group_action_link" name="group_action_link">
+                <option value="">-- vyberte --</option>
+                {foreach $group_actions as $group_action}
+                    <option value="{$group_action->link}">{$group_action->name}</option>
+                {/foreach}
+            </select>
+            <a id="doGroupAction" class="btn btn-sm btn-success">Proveď</a>
+        </td>
+    </tr>
+
+    {var $pridat = 0}
+    {if count($group_actions) > 0}{php $pridat = 1}{/if}
+    <tr id="digionList-strankovani">
+        <td colspan="{php print count($columns)+$pridat}">
+
+                {if isset($textove) &&  !$paginator->isFirst()}
+                    <a class="btn btn-sm btn-default btn-secondary" n:href="this, (expand)$parameters, 'page' => 1">První</a>
+
+                    <a class="btn btn-sm btn-default btn-secondary" n:href="this, (expand)$parameters, 'page' => $paginator->page-1">Předchozí</a>
+
+                {/if}
+
+	        {foreach $steps as $step}
+                {if $step == $paginator->page}
+                    <a class="first btn btn-sm btn-primary active">{$step}</a>
+                {else}
+                    <a class="btn btn-sm btn-default btn-secondary ajax" n:href="this, (expand)$parameters, 'page' => $step">{$step}</a>
+                {/if}
+
+                {if $iterator->nextValue > $step + 1}<span>…</span>{/if}
+            {/foreach}
+
+
+            {*<span style="background: none; border: 0px; color: black; padding-left: 0px;" class="btn btn-sm btn-default btn-secondary">Stránka {$paginator->getPage()} z {$paginator->getPageCount()}</span>*}
+
+        {if isset($textove) && !$paginator->isLast()}
+
+                    <a class="btn btn-sm btn-default btn-secondary" n:href="this, (expand)$parameters, 'page' => $paginator->getPage() + 1">Další</a>
+
+                    <a class="btn btn-sm btn-default btn-secondary" n:href="this, (expand)$parameters, 'page' => $paginator->getPageCount()">Poslední</a>
+                {/if}
+
+        </td>
+        <td style="text-align: right;">Na stránku:
+            <select name="per_page">
+                {foreach $list->per_page_options as $pocet}
+                    <option {if $list->per_page == $pocet}selected{/if} value="{$pocet}">{if $pocet == 'all'}vše{else}{$pocet}{/if}</option>
+                {/foreach}
+            </select>
+            <input class="btn btn-sm btn-success" type="submit" value="Nastav" />
+        </td>
+    </tr>
+
+    <tr>
+        <td style="font-style: italic;" colspan="{php print count($columns)+$pridat}">Zobrazuji záznamy {php print (($paginator->page-1)*$list->per_page)+1} - {php $kolik = ($paginator->page*$list->per_page)}{if $kolik > $pocet_radku_celkem}{$pocet_radku_celkem}{/if} z celkem {$pocet_radku_celkem}.</td>
+        <td style="text-align: right;">Celkem {$pocet_radku_celkem} záznamů.</td>
+    </tr>
+
+
+    <tr>
+        <td colspan="{php print count($columns)+$pridat+1}"><a class="btn btn-sm btn-primary" href="{link this, (expand)$parameters}&list-export=1">Exportovat do CSV</a></td>
+    </tr>
+    </tfoot>
+</table>
+</form>
+
+
+</div>

@@ -1,0 +1,24 @@
+{
+    "name": "digioncz/datagrid",
+    "type": "library",
+    "description": "Knihovna pro vytvareni seznamu, filtru, exportovani",
+    "homepage": "https://digion.cz",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Ondrej Zalud",
+            "email": "ondrej@digion.cz",
+            "homepage": "https://digion.cz",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "greenlion/php-sql-parser": "4.3.0"
+    },
+    "minimum-stability": "stable",
+    "autoload": {
+        "psr-4": {
+            "digioncz\\Datagrid\\": "src/"
+        }
+    }
+}

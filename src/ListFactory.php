@@ -1,0 +1,563 @@
+<?php
+namespace Digioncz\Datagrid;
+use Nette\Application\UI\Control;
+
+class ListFactory extends Control
+{
+
+    public $list;
+    public $per_page_options = [10, 100, 1000, 'all'];
+    public $per_page = 10;
+
+    public $quickFilters = [];
+
+    public $rowClass;
+
+    public $toolbarSearch = false;
+    public $toolbarSearchAdvanced = false;
+    public $simpleSearch = false;
+    public $includeJqueryUi = false;
+
+    public $sql_item_count = null;
+
+    public $compactMode = false;
+
+    /** @var \Nette\Database\Context */
+    public $database;
+
+    private $internalParameters = [];
+
+    public function __construct(\Nette\Database\Context $database) {
+
+        $this->database = $database;
+
+        $this->list["columns"] = [];
+        $this->list["actions"] = [];
+        $this->list["group_actions"] = [];
+
+        // todo vymyslet lepsi zpusob ale autorizovat se proti ostatnim skirptum apod?
+        $_SERVER["DIGIONLIST"] = true;
+
+    }
+
+    public function setCompactMode() {
+        $this->compactMode = true;
+        return $this;
+    }
+
+    public function includeJqueryUi($status) {
+        $this->includeJqueryUi = $status;
+    }
+
+    public function addQuickFilter($name_internal, $name, $filter_data) {
+
+        $this->quickFilters[$name_internal] = [$name_internal, $name, $filter_data];
+
+        return $this;
+
+    }
+
+    public function showAdvancedSearch($status) {
+        $this->toolbarSearchAdvanced = $status;
+        return $this;
+    }
+
+    // nastavit
+    public function setRowsPerPage($options, $default) {
+
+        if(!in_array($default, $options)) { $this->vyvolatChybu("Defaultni hodnota setRowsPerPage neni ve vyberu ({$default})"); }
+
+        $this->per_page_options = $options;
+        $this->per_page = $default;
+
+        return;
+
+    }
+
+    // return instance of Column by col key
+    public function getColumn($col) {
+
+        return isset($this->list["columns"][$col])?$this->list["columns"][$col]:false;
+
+    }
+
+    // return instance of Column
+    public function addColumn($col, $type, $name, $format = null) {
+
+        $column = new Column($this->database, $type, $col, $name, $format);
+        $this->list["columns"][$col] = $column;
+
+        return $column;
+
+    }
+
+    // spoleha na to, ze je k dispozici id
+    public function addButton($name, $link, $css_class = '', $params = []) {
+        $this->list["actions"][] = (object)['name' => $name, 'link' => $link, 'css_class' => $css_class, 'params' => $params];
+    }
+
+
+    public function addSimpleAction($name, $link) {
+        $this->list["group_actions"][] = (object)['name' => $name, 'link' => $link];
+    }
+
+
+    public function setSqlItemCount($cnt) {
+        //$this->vyvolatChybu("setSqlItemCount bylo zruseno -> nepouzivat");
+        $this->sql_item_count = $cnt;
+    }
+
+    public function setSql($sql, $params = []) {
+
+        // provest kontroly, zda neobsahuje razeni, limit apod.
+        if(is_int(strpos($sql, "ORDER BY"))) {
+            $this->vyvolatChybu("V SQL nemuze byt ORDER BY cast - list ji provadi automaticky dle nastaveni");
+        }
+
+        if(is_int(strpos($sql, "LIMIT"))) {
+            $this->vyvolatChybu("V SQL nemuze byt LIMIT cast - list ji provadi automaticky dle nastaveni");
+        }
+
+        if(is_int(strpos($sql, "OFFSET"))) {
+            $this->vyvolatChybu("V SQL nemuze byt OFFSET cast - list ji provadi automaticky dle nastaveni");
+        }
+
+        $this->list["sql"] = $sql;
+        $this->list["sql_params"] = $params;
+
+    }
+
+    public function setDefaultSort($sort_query) {
+
+        $way = "ASC";
+
+        $vyraz = explode(" ", $sort_query);
+
+        if(isset($vyraz[1])) {
+            $way = $vyraz[1];
+        }
+
+        $this->list["sql_sort"] = $vyraz[0];
+        $this->list["sql_sort_way"] = $way;
+
+    }
+
+    public function showToolbarSearch($rozsireny_rezim = false) {
+        $this->toolbarSearch = true;
+        $this->toolbarSearchAdvanced = $rozsireny_rezim;
+    }
+
+    public function hideToolbarSearch() {
+        $this->toolbarSearch = false;
+        $this->toolbarSearchAdvanced = false;
+    }
+
+    public function showSimpleSearch($status) {
+        $this->toolbarSearch = $status;
+        return $this;
+    }
+
+
+    private function overitRychlyFiltr() {
+
+        if(isset($_GET["quick-filter"])) {
+
+            if(!isset($this->quickFilters[$_GET["quick-filter"]])) {
+                dump("filtr ".$_GET["quick-filter"]." není definován");
+            }
+
+            // nacist si, jaky je to filtr
+            $filtry = $this->quickFilters[$_GET["quick-filter"]];
+
+            // vlozi se do parametru ktere se spojuji s get parametry -> neni tak potreba delat reload
+            foreach($filtry[2] as $klic => $parametry) {
+
+                $this->internalParameters["stype"][$klic] = $parametry[0];
+                $this->internalParameters["s"][$klic] = $parametry[1];
+
+            }
+
+
+        }
+
+    }
+
+    public function render(): void
+    {
+
+        $this->overitRychlyFiltr();
+
+        $this->template->digionList = $this;
+
+        $this->template->quickFilters = $this->quickFilters;
+
+        $this->template->rowClass = $this->rowClass;
+
+        $this->template->columns = $this->list["columns"];
+
+
+        $sql = $this->list["sql"];
+
+        // zavislost uvedena v composer json DigionListu
+        $parser = new \PHPSQLParser\PHPSQLParser();
+        $parsed = $parser->parse($sql);
+
+        \Tracy\Debugger::$maxDepth = 8;
+        //dump($parsed);
+
+        $alias = [];
+        foreach($parsed["SELECT"] as $col) {
+
+            if($col["alias"] != false) {
+                $alias[$col["alias"]["name"]] = $col["base_expr"];
+            }
+
+        }
+
+          // musi se spojit parametry samotneho Listu + ty co jdou z presenteru
+        $parameters = array_merge($this->internalParameters, $this->getPresenter()->getParameters(), $this->getParameters());
+
+
+        // odstranit veci, ktere si posila Nette protoze by mohlo dojit k zmateni
+        if(isset($parameters["action"])) { unset($parameters["action"]); }
+        if(isset($parameters["backUrl"])) { unset($parameters["backUrl"]); }
+
+
+        $this->template->parameters = $parameters;
+
+        $this->template->actions = $this->list["actions"];
+        $this->template->group_actions = $this->list["group_actions"];
+
+        $this->template->compactMode = $this->compactMode;
+
+
+        // filtrovani
+        $filtrovani_pole = [];
+
+        $parametry = array_merge($this->internalParameters, $this->getPresenter()->getParameters(), $this->getParameters()); // maji prednost parametry z komponenty
+
+
+        if(isset($parametry['stype'])) {
+
+
+            // projit sloupce, jestli maji mit neco vyplneno
+            $filtrovani_pole = [];
+            foreach($parametry["s"] as $key => $val) {
+
+
+                if($val === "") { continue; }
+
+                $filtrovani_pole[$key] = [$key, $parametry["stype"][$key], $val];
+
+
+            }
+
+
+
+            // otestovat, zda se uz v sql filtruje a podle toho rozhodnout
+            $where_obsahovalo = false;
+            if(count($filtrovani_pole) > 0) {
+
+                if(is_int(strpos($sql, "WHERE"))) {
+                    $where_obsahovalo = true;
+                } else {
+                    $sql = $sql." WHERE ";
+                }
+
+            }
+
+            // projit znova a udelat podminky pro kazdy sloupec, ktery ma nejaky aktivni filtr
+            $f = 0;
+            foreach($filtrovani_pole as $filtr) {
+
+                $prvni = false;
+                $posledni = false;
+                if($f === 0) { $prvni = true; }
+                if($f == count($filtrovani_pole)) { $posledni = true;}
+
+                $hodnota = $filtr[2];
+
+                // zjistit originalni vyraz v sql
+                $sloupec_alias = $filtr[0];
+
+                // pokud je to alias
+                if(isset($alias[$sloupec_alias])) {
+                    $sloupec_original = $alias[$sloupec_alias];
+                } else {
+                    $sloupec_original = $sloupec_alias;
+                }
+
+                // fix pro id, protoze to maji vsechny tabulky a explicitne se malokdy uvadi
+                if($sloupec_original == "id") {
+                    $sloupec_original = $parsed["FROM"][0]["table"].".id";
+                }
+
+                // pridame porovnani
+                if($filtr[1] == "same") {
+                    $operator = "= ?";
+                }
+
+                if($filtr[1] == "not_same") {
+                    $operator = "!= ?";
+                }
+
+                if($filtr[1] == "like") {
+                    $operator = "LIKE ?";
+                    $hodnota = '%'.$hodnota.'%';
+                }
+
+                if($filtr[1] == "not_like") {
+                    $operator = "NOT LIKE ?";
+                    $hodnota = '%'.$hodnota.'%';
+                }
+
+                if($filtr[1] == "smaller_equal") {
+                    $operator = "<= ?";
+                }
+
+                if($filtr[1] == "smaller") {
+                    $operator = "< ?";
+                }
+
+                if($filtr[1] == "bigger_equal") {
+                    $operator = ">= ?";
+                }
+
+                if($filtr[1] == "bigger") {
+                    $operator = "> ?";
+                }
+
+                if($filtr[1] == "is_null") {
+                    $operator = "IS NULL";
+                }
+
+                if($filtr[1] == "is_not_null") {
+                    $operator = "IS NOT NULL";
+                }
+
+                if($filtr[1] == "special_date") {
+                    $h = explode("||", $hodnota);
+
+                    // pokud nevyplnim jednu stranu datumu, beru mezni hodnoty
+                    if($h[0] == "") {
+                        $h[0] = '1970-01-01';
+                    }
+
+                    if($h[1] == "") {
+                        $h[1] = '2099-01-01';
+                    }
+
+
+                    $operator = ">= ? AND ".$sloupec_original." <= ?";
+                    // pridat jeste jednu hodnotu -> protoze neni
+                    $this->list["sql_params"][] = $h[0];
+                    $this->list["sql_params"][] = $h[1];
+                }
+
+
+
+
+                // vytvorit SQL zapis podminky
+                $pridat = "";
+                if($prvni == false or $where_obsahovalo == true) { $pridat = " AND "; }
+
+                $sql_filtr = $pridat.$sloupec_original." ".$operator;
+
+                $sql = $sql.$sql_filtr;
+
+
+                // hodnotu pridame do parametru pro filtrovani - pro vsechny krome specialnich typu
+                if($filtr[1] != "special_date") {
+                    $this->list["sql_params"][] = $hodnota;
+                }
+
+                $f++;
+
+            }
+
+        }
+
+
+        $this->template->filtrovani = $filtrovani_pole;
+
+
+        // s filtrama uz muzu vyresit strankovani
+        // strankovani
+        $this->template->list = $this;
+
+        $paginator = new \Nette\Utils\Paginator;
+
+
+        // novy pristup - sql vezmu puvodni, vcetne parametru a zmenim jen tu cast selectu
+        $sql_part = explode("FROM", $sql);
+
+        // v sql_part 1 je tabulka, pripadne joiny, pripadne where
+        $sql_strankovani = "SELECT COUNT(".$parsed["FROM"][0]["table"].".id) FROM ".$sql_part[1];
+
+        $pocet = $this->database->queryArgs($sql_strankovani, $this->list["sql_params"])->fetchField();
+
+
+        //$pocet=1;
+        $page = $this->getParameter("page")?$this->getParameter("page"):1;
+        // pokud prisel parametr per_page, tak zmenit
+        if(isset($parameters["per_page"])) {
+            $this->per_page = $parameters["per_page"];
+        }
+
+        $this->template->pocet_radku_celkem = $pocet;
+        $paginator->setItemCount($pocet); // celkový počet článků
+        $paginator->setItemsPerPage($this->per_page); // počet položek na stránce
+        $paginator->setPage($page); // číslo aktuální stránky
+
+
+        // spoticat pocet kroku
+        if ($paginator->pageCount < 2) {
+            $steps = array($page);
+
+        } else {
+            $arr = range(max($paginator->firstPage, $page - 3), min($paginator->lastPage, $page + 3));
+            $count = 4;
+            $quotient = ($paginator->pageCount - 1) / $count;
+            for ($i = 0; $i <= $count; $i++) {
+                $arr[] = round($quotient * $i) + $paginator->firstPage;
+            }
+            sort($arr);
+            $steps = array_values(array_unique($arr));
+        }
+
+
+        $this->template->steps = $steps;
+
+
+            $this->template->paginator = $paginator;
+
+
+
+        // todo bude jeste potreba pridat tyto parametry do parameters nebo jiny zpusob - aby dalsi veci jako razeni, strankovni apod fungovali spravne -> mozna kazdej dostane svoji iteraci, podle ktere se bude chovat
+
+        // razeni uzivatelske
+        if($this->getParameter('sort')) {
+            // najit si Column kvuli pripadnemu prekladu
+            $column = $this->getColumn($this->getParameter('sort'));
+            if(!$column) {
+                $this->vyvolatChybu("Konfigurace neodpovida - neznamy sloupec ".$this->getParameter('sort'));
+            }
+
+            $sql = $sql." ORDER BY ".$column->col." ".$this->getParameter('sort_w');
+
+        } elseif(isset($this->list["sql_sort"])) {
+
+            // razeni defaultni v seznamu
+            if(isset($this->list["sql_sort"])) {
+                $sql = $sql." ORDER BY ".$this->list["sql_sort"]." ".$this->list["sql_sort_way"];
+            }
+
+            // musim to vlozit do parametru, aby se podle toho ridili dalsi odkazy atd.
+            // sice by se to radilo i bez toho ale proc? jeste promyslet
+
+        }
+
+        $sql_strankovani = $sql;
+        $sql = $sql." LIMIT ".$paginator->getLength()." OFFSET ".$paginator->getOffset();
+
+
+
+
+        \Tracy\Debugger::barDump($sql);
+        \Tracy\Debugger::barDump($this->list["sql_params"]);
+
+        $this->template->rows = $this->database->queryArgs($sql, $this->list["sql_params"])->fetchAll();
+
+        // pokud se exportuje
+        if(isset($_GET['list-export'])) {
+            $this->template->export = true;
+
+            $this->template->render(__DIR__ . '/export.latte');
+
+
+            $head = [];
+            foreach($this->list["columns"] as $col) {
+                $head[] = $col->name;
+            }
+
+            // debug
+            /*
+            dump("csv hlavicka:");
+            dump($head);
+            dump($this->list["columns"]);
+            dump("csv data:");
+            dump($_POST["export"]);
+            */
+
+            //dump($_POST["export"]);
+
+            $this->export($head, $_POST["export"]);
+        } else {
+
+            // klasicke vykresleni
+            $this->template->render(__DIR__ . '/list.latte');
+
+        }
+
+
+    }
+
+
+    private function export($head, $data, $format = 'CSV') {
+
+        //headers
+        if (ob_get_level()) ob_end_clean();
+
+        header('Pragma: public');
+        header('Expires: 0');
+        header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
+        header('Content-Description: File Transfer');
+        header('Content-Type: text/csv');
+        header('Content-Disposition: attachment; filename=export.csv;');
+        header('Content-Transfer-Encoding: binary');
+
+        //open file pointer to standard output
+        $fp = fopen('php://output', 'w+');
+
+//add BOM to fix UTF-8 in Excel
+        fputs($fp, $bom =( chr(0xEF) . chr(0xBB) . chr(0xBF) ));
+        if ($fp)
+        {
+            // hlavicka
+            fputcsv($fp, $head, ";");
+
+            foreach($data as $key => $val) {
+
+                $pole = [];
+                foreach($val as $v) {
+                    $pole[] = trim(strip_tags((string)$v));
+                }
+
+                fputcsv($fp, $pole, ";");
+            }
+
+        }
+
+        fclose($fp);
+
+        $streamSize = ob_get_length();
+
+        header('Content-Length: '.$streamSize);
+
+        die(""); // musi tu byt, aby se nevykreslila stranka
+
+    }
+
+
+    public function setRowClass($callback) {
+
+        $this->rowClass = $callback;
+
+    }
+
+    private function vyvolatChybu($chyba) {
+        throw new \Exception($chyba);
+    }
+
+
+}
