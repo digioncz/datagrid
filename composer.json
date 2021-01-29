@@ -16,9 +16,9 @@
         "greenlion/php-sql-parser": "4.3.0"
     },
     "minimum-stability": "stable",
-    "autoload": {
-		"classmap": [
-			"src/"
-		]
-	,
+        "autoload": {
+        "classmap": [
+            "src/"
+        ]
+    }
 }
