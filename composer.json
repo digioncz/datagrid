@@ -17,8 +17,8 @@
     },
     "minimum-stability": "stable",
     "autoload": {
-        "psr-4": {
-            "digioncz\\Datagrid\\": "src/"
-        }
-    }
+		"classmap": [
+			"src/"
+		]
+	,
 }
