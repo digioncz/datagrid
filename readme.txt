@@ -1,1 +1,1 @@
-verze 1.2
+verze 1.1
