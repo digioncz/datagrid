@@ -12,11 +12,14 @@ class ListFactory extends Control
     public $quickFilters = [];
 
     public $rowClass;
+    public $filter = []; // pokud jsou nejake filtry aktivni
 
     public $toolbarSearch = false;
     public $toolbarSearchAdvanced = false;
     public $simpleSearch = false;
     public $includeJqueryUi = false;
+    public $groupBy = false;
+    public $csvExport = false;
 
     public $sql_item_count = null;
 
@@ -40,6 +43,10 @@ class ListFactory extends Control
 
     }
 
+    public function csvExport($status) {
+        $this->csvExport = $status;
+    }
+
     public function setCompactMode() {
         $this->compactMode = true;
         return $this;
@@ -47,6 +54,12 @@ class ListFactory extends Control
 
     public function includeJqueryUi($status) {
         $this->includeJqueryUi = $status;
+    }
+
+    public function groupBy($groupBy) {
+
+        $this->groupBy = $groupBy;
+
     }
 
     public function addQuickFilter($name_internal, $name, $filter_data) {
@@ -185,9 +198,10 @@ class ListFactory extends Control
     public function render(): void
     {
 
+
         $this->overitRychlyFiltr();
 
-        $this->template->digionList = $this;
+
 
         $this->template->quickFilters = $this->quickFilters;
 
@@ -252,6 +266,7 @@ class ListFactory extends Control
 
             }
 
+            $this->filter = $filtrovani_pole;
 
 
             // otestovat, zda se uz v sql filtruje a podle toho rozhodnout
@@ -394,6 +409,12 @@ class ListFactory extends Control
         // v sql_part 1 je tabulka, pripadne joiny, pripadne where
         $sql_strankovani = "SELECT COUNT(".$parsed["FROM"][0]["table"].".id) FROM ".$sql_part[1];
 
+        // pokud je group by, predelame sql na distnict pro rychlejsi a stejny prubeh
+        if($this->groupBy) {
+            $sql_strankovani = "SELECT COUNT(DISTINCT(".$this->groupBy.")) FROM ".$sql_part[1];
+        }
+
+
         $pocet = $this->database->queryArgs($sql_strankovani, $this->list["sql_params"])->fetchField();
 
 
@@ -432,8 +453,9 @@ class ListFactory extends Control
             $this->template->paginator = $paginator;
 
 
-
-        // todo bude jeste potreba pridat tyto parametry do parameters nebo jiny zpusob - aby dalsi veci jako razeni, strankovni apod fungovali spravne -> mozna kazdej dostane svoji iteraci, podle ktere se bude chovat
+        if($this->groupBy) {
+            $sql .= ' GROUP BY ' . $this->groupBy;
+        }
 
         // razeni uzivatelske
         if($this->getParameter('sort')) {
@@ -457,8 +479,13 @@ class ListFactory extends Control
 
         }
 
-        $sql_strankovani = $sql;
-        $sql = $sql." LIMIT ".$paginator->getLength()." OFFSET ".$paginator->getOffset();
+
+        // pokud se exportuje vse
+        if(isset($_GET['list-export-all'])) {
+
+        } else {
+            $sql = $sql." LIMIT ".$paginator->getLength()." OFFSET ".$paginator->getOffset();
+        }
 
 
 
@@ -467,6 +494,9 @@ class ListFactory extends Control
         \Tracy\Debugger::barDump($this->list["sql_params"]);
 
         $this->template->rows = $this->database->queryArgs($sql, $this->list["sql_params"])->fetchAll();
+
+        // jako posledni, aby vse jiz bylo nastaveno
+        $this->template->digionList = $this;
 
         // pokud se exportuje
         if(isset($_GET['list-export'])) {

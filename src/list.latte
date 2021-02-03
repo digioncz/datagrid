@@ -168,14 +168,14 @@
         {/if}
 
     {/foreach}
-{*<a n:href="export!">export test</a>*}
-<table class="digionList table table-responsive table-hover table-bordered fathgrid">
+
+<table id="digionczDatagrid-{$digionList->name}" class="digionczDatagrid table table-responsive table-hover table-bordered fathgrid">
     <thead class="thead-light">
 
     {var $pridat = 1}
     {if count($group_actions) > 0}{php $pridat = 1}{/if}
 
-    <tr>
+    <tr n:if="count($quickFilters) > 0">
         <td colspan="{php print count($columns)+$pridat}" style="text-align: right">Rychlé filtry: {foreach $quickFilters as $filtr}
               <a class="btn btn-primary btn-sm" href="{plink this, 'quick-filter' => $filtr[0]}">zobrazit {$filtr[1]}</a>
           {/foreach}</td>
@@ -301,7 +301,10 @@
             </th>
         {/foreach}
 
-        <th n:if="count($actions) > 0" style="text-align: center"><input type="submit" name="filtrovat" class="btn btn-sm btn-success btn-xs" value="Filtrovat" /></th>
+        <th n:if="count($actions) > 0" style="text-align: center">
+            <input type="submit" name="filtrovat" class="btn btn-sm btn-success btn-xs" value="Filtrovat" />
+            <a href="{plink this}" n:if='count($digionList->filter) > 0' class="btn btn-sm btn-danger btn-xs">Zrušit filtr</a>
+        </th>
     {/if}
     </tr>
 
@@ -321,7 +324,7 @@
                         {if in_array($col->type, ['date', 'datetime']) && $row[$col->col] instanceof \DateTime}{$row[$col->col]->format($col->format)}
                         {else}
                             {* pro formatovani to neni spravneho typu, vypiseme pokud je tam hodnota*}
-                            {if $row[$col->col] == '' or $row[$col->col] == null}{else}{$row[$col->col]} (!){/if}
+                            {if $row[$col->col] == '' or $row[$col->col] == null}{else}{$row[$col->col]}{/if}
                         {/if}
                     {else}
                         {if $col->escaping}{$row[$col->col]} {* klasicky vypis s escapovanim *}
@@ -407,13 +410,16 @@
     </tr>
 
     <tr>
-        <td style="font-style: italic;" colspan="{php print count($columns)+$pridat}">Zobrazuji záznamy {php print (($paginator->page-1)*$list->per_page)+1} - {php $kolik = ($paginator->page*$list->per_page)}{if $kolik > $pocet_radku_celkem}{$pocet_radku_celkem}{/if} z celkem {$pocet_radku_celkem}.</td>
+        <td style="font-style: italic;" colspan="{php print count($columns)+$pridat}">Zobrazuji záznamy {php print (($paginator->page-1)*$list->per_page)+1} - {php $kolik = ($paginator->page*$list->per_page)}{if $kolik > $pocet_radku_celkem}{$pocet_radku_celkem}{else}{$kolik}{/if} z celkem {$pocet_radku_celkem}.</td>
         <td style="text-align: right;">Celkem {$pocet_radku_celkem} záznamů.</td>
     </tr>
 
 
-    <tr>
-        <td colspan="{php print count($columns)+$pridat+1}"><a class="btn btn-sm btn-primary" href="{link this, (expand)$parameters}&list-export=1">Exportovat do CSV</a></td>
+    <tr n:if="$digionList->csvExport">
+        <td colspan="{php print count($columns)+$pridat+1}">
+            <a class="btn btn-sm btn-primary" href="{link this, (expand)$parameters}&list-export=1">Exportovat do CSV tuto stránku</a>
+            <a class="btn btn-sm btn-primary" href="{link this, (expand)$parameters}&list-export=1&list-export-all=1">Exportovat do CSV vše</a>
+        </td>
     </tr>
     </tfoot>
 </table>
