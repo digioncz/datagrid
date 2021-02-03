@@ -17,10 +17,10 @@
     .col_data { position: relative; padding-right: 28px !important; }
     .fathgrid th.sorted-asc::after { content:"▲";position:absolute;right: 0.4em;}
     .fathgrid th.sorted-desc::after { content:"▼";position:absolute;right: 0.4em;}
-    .digionList { font-size: 14px !important; width: 100%; }
+    .digionczDatagrid { font-size: 14px !important; width: 100%; }
 
-    #digionList-strankovani .btn { margin-right: 2px; }
-    #digionList-strankovani td { vertical-align: middle; }
+    .digionList-strankovani .btn { margin-right: 2px; }
+    .digionList-strankovani td { vertical-align: middle; }
 
     .table-responsive_ {
         height: 800px;
@@ -35,13 +35,13 @@
 
     .row { width: 100%; }
 
-    .digionList tbody tr td { vertical-align: middle !important; }
-    .digionList tfoot tr td { vertical-align: middle !important; }
-    .digionList thead tr th { vertical-align: middle !important; }
+    .digionczDatagrid tbody tr td { vertical-align: middle !important; }
+    .digionczDatagrid tfoot tr td { vertical-align: middle !important; }
+    .digionczDatagrid thead tr th { vertical-align: middle !important; }
 
 
     {if $compactMode}
-        .digionList tbody tr td { padding: 3px 4px !important; }
+        .digionczDatagrid tbody tr td { padding: 3px 4px !important; }
     {/if}
 </style>
 
@@ -368,7 +368,7 @@
 
     {var $pridat = 0}
     {if count($group_actions) > 0}{php $pridat = 1}{/if}
-    <tr id="digionList-strankovani">
+    <tr class="digionList-strankovani">
         <td colspan="{php print count($columns)+$pridat}">
 
                 {if isset($textove) &&  !$paginator->isFirst()}
