@@ -1,6 +1,7 @@
 <?php
 namespace Digioncz\Datagrid;
 use Nette\Application\UI\Control;
+use Nette\Database\SqlLiteral;
 
 class ListFactory extends Control
 {
@@ -122,6 +123,46 @@ class ListFactory extends Control
 
     public function setSql($sql, $params = []) {
 
+        if(is_int(strpos($sql, "*"))) {
+
+            // pokud obsahuje zastupny znak, tak pro nase dalsi fungovani ty sloupce potrebujeme exaktne -> doplnit do sql
+            $parser = new \PHPSQLParser\PHPSQLParser();
+            $parsed = $parser->parse($sql);
+
+            // jsou dve moznosti - je to z hlavni tabulky a ebo to je z jine tabulky
+            foreach($parsed["SELECT"] as $col) {
+
+                if(is_int(strpos($col["base_expr"], "*"))) {
+                    if(is_int(strpos($col["base_expr"], "."))) {
+                        $info_tabulka = explode(".", $col["base_expr"]);
+                        $tabulka =  $info_tabulka[0];
+                    } else {
+                        $tabulka = $parsed["FROM"][0]["table"];
+                    }
+
+                    $sloupce = $this->database->query('SHOW COLUMNS FROM '.$tabulka)->fetchAssoc('Field');
+
+                    $sestavit = [];
+                    foreach($sloupce as $sloupec => $dalsi_data) {
+                        $sestavit[] = $tabulka.".".$sloupec;
+                    }
+
+                    $sql = str_replace($col["base_expr"], implode(",", $sestavit), $sql);
+
+
+                }
+
+
+            }
+
+
+            // overit, jestli jsou vsechny * pryc -> jestli ne, tak hodit chybu se kterou se nepocitalo
+            if(is_int(strpos($sql, "*"))) {
+                $this->vyvolatChybu("V SQL je uveden zastupny zank '*', ale parser si neporadil s jeho zpracovanim");
+            }
+
+        }
+
         // provest kontroly, zda neobsahuje razeni, limit apod.
         if(is_int(strpos($sql, "ORDER BY"))) {
             $this->vyvolatChybu("V SQL nemuze byt ORDER BY cast - list ji provadi automaticky dle nastaveni");
@@ -223,7 +264,23 @@ class ListFactory extends Control
         foreach($parsed["SELECT"] as $col) {
 
             if($col["alias"] != false) {
-                $alias[$col["alias"]["name"]] = $col["base_expr"];
+
+                // pokud je to funkce, vyuzit vlastni rozparsovani
+                // otestovano na CONCAT
+                if($col['expr_type'] == 'function') {
+
+                    $casti = [];
+                    foreach($col['sub_tree'] as $cast) {
+                        $casti[] = $cast['base_expr'];
+                    }
+
+                    $alias[$col["alias"]["name"]] = $col["base_expr"].'('.implode(', ', $casti).')';
+
+
+                } else {
+                    $alias[$col["alias"]["name"]] = $col["base_expr"];
+                }
+
             }
 
         }
@@ -253,6 +310,28 @@ class ListFactory extends Control
 
         if(isset($parametry['stype'])) {
 
+            // pripravim si vsechny sloupce, ktere tam jsou pod jejich posledni index
+
+            $sloupce_simple = [];
+            foreach($parsed['SELECT'] as $sloupec) {
+
+                if(is_array($sloupec['alias'])) { continue; } // ty jsou samostatne
+
+                // pokud obsahuje tecku, databazi vime
+                if(is_int(strpos($sloupec['base_expr'], "."))) {
+                    $nazev = explode(".", $sloupec['base_expr']);
+
+                    $sloupce_simple[$nazev[1]] = $nazev[0];
+                } else {
+                    $sloupce_simple[$sloupec['base_expr']] = $parsed["FROM"][0]["table"];
+                }
+
+            }
+
+            $aliasy = $alias;
+
+            //dump($sloupce_simple);
+            //dump($alias);
 
             // projit sloupce, jestli maji mit neco vyplneno
             $filtrovani_pole = [];
@@ -299,7 +378,8 @@ class ListFactory extends Control
                 if(isset($alias[$sloupec_alias])) {
                     $sloupec_original = $alias[$sloupec_alias];
                 } else {
-                    $sloupec_original = $sloupec_alias;
+                    // mam nazev sloupce, ale ten se uvadi bez tabulk -> musim si ze selectu zjistit, k cemu patri
+                    $sloupec_original = $sloupce_simple[$sloupec_alias].".".$sloupec_alias;
                 }
 
                 // fix pro id, protoze to maji vsechny tabulky a explicitne se malokdy uvadi
@@ -309,21 +389,64 @@ class ListFactory extends Control
 
                 // pridame porovnani
                 if($filtr[1] == "same") {
-                    $operator = "= ?";
+                    if(in_array($hodnota,['is_null', 'is_not_null'])) {
+
+                        $operator = "?";
+                        $hodnota = new SqlLiteral(strtoupper(str_replace('_', ' ', $hodnota)));
+
+                    } else {
+                        $operator = "= ?"; // jen operator - hodnota zustava nezmenena
+                    }
+
+
                 }
 
                 if($filtr[1] == "not_same") {
-                    $operator = "!= ?";
+                    if(in_array($hodnota,['is_null', 'is_not_null'])) {
+
+                        // aby to byla logicka pravda, je potreba to otocit
+                        if($hodnota == 'is_null') { $hodnota = 'is_not_null'; } else { $hodnota = 'is_null'; }
+
+                        $operator = "?";
+                        $hodnota = new SqlLiteral(strtoupper(str_replace('_', ' ', $hodnota)));
+
+                    } else {
+                        $operator = "!= ?"; // jen operator - hodnota zustava nezmenena
+                    }
+
+
                 }
 
                 if($filtr[1] == "like") {
-                    $operator = "LIKE ?";
-                    $hodnota = '%'.$hodnota.'%';
+
+                    // pokud je hodnota is_null nebo is_not_null, meni se chovani
+                    if(in_array($hodnota,['is_null', 'is_not_null'])) {
+
+                        $operator = "?";
+                        $hodnota = new SqlLiteral(strtoupper(str_replace('_', ' ', $hodnota)));
+
+                    } else {
+                        $operator = "LIKE ?";
+                        $hodnota = '%'.$hodnota.'%';
+                    }
+
                 }
 
                 if($filtr[1] == "not_like") {
-                    $operator = "NOT LIKE ?";
-                    $hodnota = '%'.$hodnota.'%';
+
+                    // pokud je hodnota is_null nebo is_not_null, meni se chovani
+                    if(in_array($hodnota,['is_null', 'is_not_null'])) {
+
+                        $operator = "?";
+                        $hodnota = new SqlLiteral(strtoupper(str_replace('_', ' ', $hodnota)));
+
+                    } else {
+
+                        $operator = "NOT LIKE ?";
+                        $hodnota = '%' . $hodnota . '%';
+
+                    }
+
                 }
 
                 if($filtr[1] == "smaller_equal") {
@@ -471,6 +594,12 @@ class ListFactory extends Control
 
             // razeni defaultni v seznamu
             if(isset($this->list["sql_sort"])) {
+
+                // pokud radime podle id, tak to prefixovat hlavni tabulkou
+                if($this->list["sql_sort"] == 'id') {
+                    $this->list["sql_sort"] = $parsed["FROM"][0]["table"].'.id';
+                }
+
                 $sql = $sql." ORDER BY ".$this->list["sql_sort"]." ".$this->list["sql_sort_way"];
             }
 
