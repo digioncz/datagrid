@@ -25,7 +25,8 @@ class Column
     public function __construct(\Nette\Database\Context $database, $type, $col, $name, $format) {
 
         if(!in_array($type, ["text", "date", "datetime", "float"])) {
-            $this->vyvolatChybu("Typ ".$type." neexistuje");
+            $lf = new ListFactory($database);
+            $lf::vyvolatChybu("Typ ".$type." neexistuje");
         }
 
         // pokud je typ, ktery ma specialni druh filtrovani
