@@ -24,6 +24,8 @@ class ListFactory extends Control
 
     public $sql_item_count = null;
 
+    public $hidableColumns = false;
+
     public $compactMode = false;
 
     /** @var \Nette\Database\Context */
@@ -42,6 +44,10 @@ class ListFactory extends Control
         // todo vymyslet lepsi zpusob ale autorizovat se proti ostatnim skirptum apod?
         $_SERVER["DIGIONLIST"] = true;
 
+    }
+
+    public function setHidableColumnsStatus($status) {
+        $this->hidableColumns = $status;
     }
 
     public function csvExport($status) {
@@ -249,6 +255,9 @@ class ListFactory extends Control
         $this->template->rowClass = $this->rowClass;
 
         $this->template->columns = $this->list["columns"];
+
+        $this->template->hidableColumns = $this->hidableColumns;
+
 
 
         $sql = $this->list["sql"];
@@ -714,7 +723,7 @@ class ListFactory extends Control
 
     }
 
-    private function vyvolatChybu($chyba) {
+    public static function vyvolatChybu($chyba) {
         throw new \Exception($chyba);
     }
 

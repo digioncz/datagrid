@@ -57,6 +57,50 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-ui-timepicker-addon/1.6.3/i18n/jquery-ui-timepicker-addon-i18n.min.js" integrity="sha512-t2ZIJH81Sh+SWSb4BuA9en4j6fwja+sYOEXbqoepD9lJ+efUGD94gSWqdmgQchGmPez2ojECq4Fm6bKMUAzIiQ==" crossorigin="anonymous"></script>
 {/if}
 
+{if $hidableColumns == true}
+    <style>
+        .table-hideable td,
+        .table-hideable th {
+            width: auto;
+            transition: width .5s, margin .5s;
+        }
+
+        .btn-condensed.btn-condensed {
+            padding: 0 5px;
+            box-shadow: none;
+        }
+
+
+        /* use class to have a little animation */
+        .hide-col {
+            width: 0px !important;
+            height: 0px !important;
+            display: block !important;
+            overflow: hidden !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+        }
+    </style>
+
+    <script>
+
+        $(document).ready(function() {
+
+            $("input:checkbox:not(:checked)").each(function() {
+                var column = "table ." + $(this).attr("name");
+                $(column).hide();
+            });
+
+            $("input:checkbox").click(function(){
+                var column = "table ." + $(this).attr("name");
+                $(column).toggle();
+            });
+
+        });
+
+    </script>
+    {/if}
 
 <script>
     $( document ).ready(function() {
@@ -230,7 +274,7 @@
                     {/if}
 
 
-                    <a n:href="this, (expand)$parameters, 'sort' => $col->col, 'sort_w' => $sort_w"><span class="csstransforms">{$col->name}</span></a>
+                    <a n:href="this, (expand)$parameters, 'sort' => $col->col, 'sort_w' => $sort_w"><span class="csstransforms">{$col->name}</span>{if $hidableColumns == true}<input checked type="checkbox" name="col{$iterator->counter}">{/if}</a>
                 </th>
             {else}
                 <th><span class="csstransforms">{$col->name}</span></th>
@@ -316,7 +360,7 @@
         <tr{if $rowClass} class="{$rowClass($row)|noescape}"{/if}>
             <td n:if="count($group_actions) > 0" style="text-align: center;"><input type="checkbox" class="ids" name="ids[]" value="{$row->id}" /></td>
             {foreach $columns as $col}
-                <td>
+                <td class="col{$iterator->counter}">
                     {capture $hodnota}
                     {if $col->renderer}
                         {$col->renderer($row)|noescape} {* vlastni vypis - bez escapovani *}
