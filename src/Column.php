@@ -19,10 +19,7 @@ class Column
 
     public $renderer = false;
 
-    /** @var \Nette\Database\Context */
-    public $database;
-
-    public function __construct(\Nette\Database\Context $database, $type, $col, $name, $format) {
+    public function __construct($database, $type, $col, $name, $format) {
 
         if(!in_array($type, ["text", "date", "datetime", "float"])) {
             $lf = new ListFactory($database);
@@ -36,9 +33,6 @@ class Column
             $this->filter_mode = 'special_date'; // todo to dodelat
 
         }
-
-
-        $this->database = $database;
 
         $this->type = $type;
         $this->col = $col;

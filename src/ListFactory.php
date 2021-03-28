@@ -23,6 +23,7 @@ class ListFactory extends Control
     public $csvExport = false;
 
     public $sql_item_count = null;
+    public $customHtml = '';
 
     public $hidableColumns = false;
 
@@ -31,20 +32,33 @@ class ListFactory extends Control
     /** @var \Nette\Database\Context */
     public $database;
 
+    public $sessionsSection;
+
     private $internalParameters = [];
 
-    public function __construct(\Nette\Database\Context $database) {
+    private $dataSourceType = 'nette_database';
+
+    public function __construct($database) {
 
         $this->database = $database;
 
         $this->list["columns"] = [];
-        $this->list["actions"] = [];
+        $this->list["buttons"] = [];
         $this->list["group_actions"] = [];
 
         // todo vymyslet lepsi zpusob ale autorizovat se proti ostatnim skirptum apod?
         $_SERVER["DIGIONLIST"] = true;
 
     }
+
+    public function setCustomHtml($html) {
+        $this->customHtml = $html;
+    }
+
+    public function setDataSourceType($type) {
+        $this->dataSourceType = $type;
+    }
+
 
     public function setHidableColumnsStatus($status) {
         $this->hidableColumns = $status;
@@ -113,7 +127,12 @@ class ListFactory extends Control
 
     // spoleha na to, ze je k dispozici id
     public function addButton($name, $link, $css_class = '', $params = []) {
-        $this->list["actions"][] = (object)['name' => $name, 'link' => $link, 'css_class' => $css_class, 'params' => $params];
+
+        $button = new Button($this->database, $name, $link, $css_class, $params = []);
+        $this->list["buttons"][] = $button;
+
+        return $button;
+
     }
 
 
@@ -146,7 +165,19 @@ class ListFactory extends Control
                         $tabulka = $parsed["FROM"][0]["table"];
                     }
 
-                    $sloupce = $this->database->query('SHOW COLUMNS FROM '.$tabulka)->fetchAssoc('Field');
+                    if($this->dataSourceType == 'nette_database') {
+                        $sloupce = $this->database->query('SHOW COLUMNS FROM ' . $tabulka)->fetchAssoc('Field');
+                    } elseif($this->dataSourceType == 'doctrine') {
+                        $sloupce_sql = $this->database->getConnection()->executeQuery('SHOW COLUMNS FROM ' . $tabulka)->fetchAllAssociative();
+                        \Tracy\Debugger::barDump($sloupce_sql);
+                        $sloupce = [];
+                        foreach($sloupce_sql as $s) {
+                            $sloupce[$s['Field']] = $s;
+                        }
+
+                    }
+
+                    \Tracy\Debugger::barDump($sloupce);
 
                     $sestavit = [];
                     foreach($sloupce as $sloupec => $dalsi_data) {
@@ -230,6 +261,7 @@ class ListFactory extends Control
             $filtry = $this->quickFilters[$_GET["quick-filter"]];
 
             // vlozi se do parametru ktere se spojuji s get parametry -> neni tak potreba delat reload
+            dump($filtry[2]);
             foreach($filtry[2] as $klic => $parametry) {
 
                 $this->internalParameters["stype"][$klic] = $parametry[0];
@@ -248,6 +280,26 @@ class ListFactory extends Control
 
         $this->overitRychlyFiltr();
 
+        // vnitrni kontrola, pokud jsou sirky tak jesli soucet je 100
+        $nastaveno_cislo =0;
+
+        foreach(array_merge($this->list["columns"], $this->list["buttons"]) as $col) {
+            $nastaveno_cislo = $nastaveno_cislo+$col->width;
+        }
+
+        $ma_byt = 100;
+        if(count($this->list["group_actions"]) > 0) {
+            $ma_byt = 98;
+        }
+
+        if($nastaveno_cislo > 0 && $nastaveno_cislo != $ma_byt) {
+            $this->vyvolatChybu("List je spatne nastaven, soucet sirek je ".$nastaveno_cislo."%, ma byt ".$ma_byt."%");
+        }
+
+
+        $this->template->defaultHideSearch = true;
+
+        $this->template->customHtml = $this->customHtml;
 
 
         $this->template->quickFilters = $this->quickFilters;
@@ -305,7 +357,7 @@ class ListFactory extends Control
 
         $this->template->parameters = $parameters;
 
-        $this->template->actions = $this->list["actions"];
+        $this->template->buttons = $this->list["buttons"];
         $this->template->group_actions = $this->list["group_actions"];
 
         $this->template->compactMode = $this->compactMode;
@@ -348,6 +400,8 @@ class ListFactory extends Control
 
 
                 if($val === "") { continue; }
+                
+                $val = trim($val);
 
                 $filtrovani_pole[$key] = [$key, $parametry["stype"][$key], $val];
 
@@ -547,14 +601,44 @@ class ListFactory extends Control
         }
 
 
-        $pocet = $this->database->queryArgs($sql_strankovani, $this->list["sql_params"])->fetchField();
+        if($this->dataSourceType == 'nette_database') {
+            $pocet = $this->database->queryArgs($sql_strankovani, $this->list["sql_params"])->fetchField();
+        } elseif($this->dataSourceType == 'doctrine') {
+            $pocet = $this->database->getConnection()->executeQuery($sql_strankovani, $this->list["sql_params"])->fetchOne();
+        }
 
-
-        //$pocet=1;
         $page = $this->getParameter("page")?$this->getParameter("page"):1;
-        // pokud prisel parametr per_page, tak zmenit
-        if(isset($parameters["per_page"])) {
+
+        // sestavit jednoznacny klic abych poznal o jaky jde list
+        // todo pripadne by bylo potreba upravit aby fungovalo vice listu na strance
+        $klic = $this->getPresenter()->getName().':'.$this->name;
+
+        // pokud prisel parametr per_page, tak zmenit (uzivatel rucne nastavuje)
+        if(isset($parameters['pocet_na_stranku_potvrdit'])) {
             $this->per_page = $parameters["per_page"];
+            $_SESSION['digionczDatagrid'][$klic] = $this->per_page;
+            //dump("nastavuju do session hodnotu ".$this->per_page);
+        } else {
+
+            // pokud neprislo rucni potvrzeni poctu na stranku tak to vzit ze session
+            if(isset($_SESSION['digionczDatagrid'][$klic])) {
+
+                // overit, ze je hodnota v nabidce - pokud ne tak nedelat nic
+                if(in_array($_SESSION['digionczDatagrid'][$klic], $this->per_page_options)) {
+                    //dump("nastaveno na zaklade session");
+                    $this->per_page = $_SESSION['digionczDatagrid'][$klic];
+                } else {
+                    $this->per_page = min($this->per_page_options);
+                }
+
+            } else {
+                $this->per_page = min($this->per_page_options);
+            }
+
+        }
+
+        if($this->per_page == 'all') {
+            $this->per_page = 9999999999;
         }
 
         $this->template->pocet_radku_celkem = $pocet;
@@ -589,20 +673,35 @@ class ListFactory extends Control
             $sql .= ' GROUP BY ' . $this->groupBy;
         }
 
+
+
+        $sloupec_razeni = $this->getParameter('sort');
+        $sloupec_razeni_smer = $this->getParameter('sort_w');
+
+        // pokud nechce uzivatel radit, dame defaultni dle nastaveni, opokud je
+
+        if(!$sloupec_razeni) {
+
+
+        }
+
+
         // razeni uzivatelske
-        if($this->getParameter('sort')) {
+        if($sloupec_razeni) {
             // najit si Column kvuli pripadnemu prekladu
-            $column = $this->getColumn($this->getParameter('sort'));
+            $column = $this->getColumn($sloupec_razeni);
             if(!$column) {
-                $this->vyvolatChybu("Konfigurace neodpovida - neznamy sloupec ".$this->getParameter('sort'));
+                $this->vyvolatChybu("Konfigurace neodpovida - neznamy sloupec ".$sloupec_razeni);
             }
 
-            $sql = $sql." ORDER BY ".$column->col." ".$this->getParameter('sort_w');
+            $sql = $sql." ORDER BY ".$column->col." ".$sloupec_razeni_smer;
 
         } elseif(isset($this->list["sql_sort"])) {
 
             // razeni defaultni v seznamu
             if(isset($this->list["sql_sort"])) {
+
+                $sql_sort_original = $this->list["sql_sort"];
 
                 // pokud radime podle id, tak to prefixovat hlavni tabulkou
                 if($this->list["sql_sort"] == 'id') {
@@ -610,6 +709,11 @@ class ListFactory extends Control
                 }
 
                 $sql = $sql." ORDER BY ".$this->list["sql_sort"]." ".$this->list["sql_sort_way"];
+
+                // v tomto pripade to pridam do parametru, aby se to spravne seradilo
+                $this->template->parameters["sort"] = $sql_sort_original;
+                $this->template->parameters["sort_w"] = $this->list["sql_sort_way"];
+
             }
 
             // musim to vlozit do parametru, aby se podle toho ridili dalsi odkazy atd.
@@ -617,6 +721,7 @@ class ListFactory extends Control
 
         }
 
+        \Tracy\Debugger::barDump($this->template->parameters );
 
         // pokud se exportuje vse
         if(isset($_GET['list-export-all'])) {
@@ -631,7 +736,14 @@ class ListFactory extends Control
         \Tracy\Debugger::barDump($sql);
         \Tracy\Debugger::barDump($this->list["sql_params"]);
 
-        $this->template->rows = $this->database->queryArgs($sql, $this->list["sql_params"])->fetchAll();
+
+        if($this->dataSourceType == 'nette_database') {
+            $rows = $this->database->queryArgs($sql, $this->list["sql_params"])->fetchAll();
+        } elseif($this->dataSourceType == 'doctrine') {
+            $rows = $this->database->getConnection()->executeQuery($sql, $this->list["sql_params"])->fetchAllAssociative();
+        }
+
+        $this->template->rows = $rows;
 
         // jako posledni, aby vse jiz bylo nastaveno
         $this->template->digionList = $this;

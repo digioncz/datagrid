@@ -1,6 +1,10 @@
+{dump}
 {var $sirka_action_tlacitka = 11}
-<style>
 
+{$customHtml|noescape}
+
+<style>
+    .th_filter_active { background: lightyellow !important; }
     .csstransforms_ {
         /* Abs positioning makes it not take up vert space */
         position: absolute;
@@ -143,6 +147,12 @@
             $("input[type=checkbox]").prop('checked', $(this).prop('checked'));
         });
 
+        // zobrazit filtrovani
+        $('.showInlineSearch').click(function() {
+
+            $('.inlineSearch').toggle();
+
+        });
 
         // kliknut na hromadnou akci
         $("#doGroupAction").click(function(e) {
@@ -152,7 +162,7 @@
 
 
             if(url_akce == "") {
-                alert("Nebyla vybraná akce");
+                alert("Nebyla vybraná žádná akce");
                 return false;
             }
 
@@ -168,12 +178,15 @@
 
             console.log(ids);
 
+            alert("Akce byla spuštěna. Klikněte na OK a počkejte na potvrzení dokončení akce.");
+
             // poslat
             $.post( url_akce, {
 
                 ids: ids
 
             })
+
                 .done(function( data ) {
 
                     if(data.presmerovani) {
@@ -227,7 +240,7 @@
 
     {var $zbyva_sirka = 100}
     {if count($group_actions) > 0}{php $zbyva_sirka = $zbyva_sirka-2}{/if}
-    {if count($actions) > 0}{php $zbyva_sirka = $zbyva_sirka-($sirka_action_tlacitka*count($actions))}{/if}
+    {if count($buttons) > 0}{php $zbyva_sirka = $zbyva_sirka-($sirka_action_tlacitka*count($buttons))}{/if}
 
     {var $sirka_ciselny_sloupec = 6}
     {var $sirka_date_sloupec = 12}
@@ -265,7 +278,7 @@
         <th style="width: 2%; text-align: center;" n:if="count($group_actions) > 0">#</th>
         {foreach $columns as $col}
             {if $col->sort == true}
-                <th style="width: {if $col->width}{$col->width}{elseif in_array($col->type, ['int', 'float'])}{$sirka_ciselny_sloupec}{elseif in_array($col->type, ['date'])}{$sirka_date_sloupec}{elseif in_array($col->type, ['date_range'])}{$sirka_date_range_sloupec}{else}{$sirka_textovy_sloupec}{/if}%; height: 40px" class="col_data {if isset($parameters['sort']) && $parameters['sort'] == $col->col}sorted-{$parameters['sort_w']|lower}{/if}">
+                <th style="width: {if $col->width}{$col->width}{elseif in_array($col->type, ['int', 'float'])}{$sirka_ciselny_sloupec}{elseif in_array($col->type, ['date'])}{$sirka_date_sloupec}{elseif in_array($col->type, ['date_range'])}{$sirka_date_range_sloupec}{else}{$sirka_textovy_sloupec}{/if}%; height: 40px" class="col_data {if isset($parameters['sort']) && $parameters['sort'] == $col->col}sorted-{$parameters['sort_w']|lower} {/if}{if isset($filtrovani[$col->col])}th_filter_active{/if}">
                     {var $sort_w = 'ASC'} {* defaultni razeni *}
 
                     {* pokud je to serazeno podle tohoto sloupce na kliknuti to chci obracene *}
@@ -281,20 +294,26 @@
             {/if}
 
         {/foreach}
-        {if count($actions) > 0}
-            <th style="width: {php print $sirka_action_tlacitka*count($actions)}%; text-align: center;">Akce</th>
-        {/if}
+
+        {* zjistime, jestli u sebe maji buttony sirku *}
+        {var $sirka_buttons = 0}
+        {foreach $buttons as $button}
+            {php $sirka_buttons = $sirka_buttons+$button->width}
+        {/foreach}
+
+        <th style="width: {if $sirka_buttons}{$sirka_buttons}{else}{php $sirka_sloupec_akce = $sirka_action_tlacitka*count($buttons)}{if $sirka_sloupec_akce == 0}8{else}{$sirka_sloupec_akce}{/if}{/if}%; text-align: center;">Akce{if $defaultHideSearch == true} <a class="showInlineSearch btn btn-sm btn-info">Zobrazit filtrování</a>{/if}</th>
+
     </tr>
 
     {* hledani v radku pod sloupcem *}
-    <tr>
+    <tr class="inlineSearch"{if $defaultHideSearch == true && count($filtrovani) == 0} style="display: none"{/if}>
     {if $list->toolbarSearch}
         <th style="text-align: center;" n:if="count($group_actions) > 0">
             <input type="checkbox" id="selectAll" />
         </th>
 
         {foreach $columns as $col}
-            <th>
+            <th{if isset($filtrovani[$col->col])} class="th_filter_active"{/if}>
                 {if $col->filter}
 
                     {* nastavit vychozi styl hledani podle nastaveni sloupce, ktere neni mozne uzivatelsky zmenit *}
@@ -345,7 +364,7 @@
             </th>
         {/foreach}
 
-        <th n:if="count($actions) > 0" style="text-align: center">
+        <th style="text-align: center">
             <input type="submit" name="filtrovat" class="btn btn-sm btn-success btn-xs" value="Filtrovat" />
             <a href="{plink this}" n:if='count($digionList->filter) > 0' class="btn btn-sm btn-danger btn-xs">Zrušit filtr</a>
         </th>
@@ -358,7 +377,7 @@
     <tbody>
         {foreach $rows as $row}
         <tr{if $rowClass} class="{$rowClass($row)|noescape}"{/if}>
-            <td n:if="count($group_actions) > 0" style="text-align: center;"><input type="checkbox" class="ids" name="ids[]" value="{$row->id}" /></td>
+            <td n:if="count($group_actions) > 0" style="text-align: center;"><input type="checkbox" class="ids" name="ids[]" value="{$row['id']}" /></td>
             {foreach $columns as $col}
                 <td class="col{$iterator->counter}">
                     {capture $hodnota}
@@ -376,15 +395,16 @@
                     {/if}
                     {/capture}
                     {$hodnota|noescape} {* vypsat *}
-                    {php $_POST['export'][$row->id][$col->col] = $hodnota} {* vlozit do pole kvuli exportu *}
+                    {php $_POST['export'][$row['id']][$col->col] = $hodnota} {* vlozit do pole kvuli exportu *}
                 </td>
             {/foreach}
 
             {* tlacitka (nesmi se pouzivat n:href makro ale plink na okdaz ven) *}
-            {if count($actions) > 0}
+            {if count($buttons) > 0}
                 <td style="text-align: center;">
-                    {foreach $actions as $action}
-                        {var $hodnota_id = $row->id}
+                    {foreach $buttons as $action}
+
+                        {var $hodnota_id = $row['id']}
                         {if isset($action->params['id'])}
                             {var $hodnota_id = $row[$action->params['id']]}
                         {/if}
@@ -392,6 +412,8 @@
                         <a href="{plink $action->link $hodnota_id}" {if isset($action->params['onclick'])}onclick="{$action->params['onclick']|noescape}"{/if} class="{if isset($action->css_class)}{$action->css_class}{else}tlacitko{/if}">{$action->name}</a>
                     {/foreach}
                 </td>
+            {else}
+                <td>&nbsp;</td>
             {/if}
         </tr>
         {/foreach}
@@ -449,7 +471,7 @@
                     <option {if $list->per_page == $pocet}selected{/if} value="{$pocet}">{if $pocet == 'all'}vše{else}{$pocet}{/if}</option>
                 {/foreach}
             </select>
-            <input class="btn btn-sm btn-success" type="submit" value="Nastav" />
+            <input class="btn btn-sm btn-success" type="submit" name="pocet_na_stranku_potvrdit" value="Nastav" />
         </td>
     </tr>
 
