@@ -27,6 +27,8 @@ class ListFactory extends Control
 
     public $hidableColumns = false;
 
+    public $defaultHideSearch = false;
+
     public $compactMode = false;
 
     /** @var \Nette\Database\Context */
@@ -274,6 +276,10 @@ class ListFactory extends Control
 
     }
 
+    public function defaultHideSearch($status) {
+        $this->defaultHideSearch = $status;    
+    }
+
     public function render(): void
     {
 
@@ -297,7 +303,7 @@ class ListFactory extends Control
         }
 
 
-        $this->template->defaultHideSearch = true;
+        $this->template->defaultHideSearch = $this->defaultHideSearch;
 
         $this->template->customHtml = $this->customHtml;
 
