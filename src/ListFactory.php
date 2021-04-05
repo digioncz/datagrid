@@ -130,7 +130,7 @@ class ListFactory extends Control
     // spoleha na to, ze je k dispozici id
     public function addButton($name, $link, $css_class = '', $params = []) {
 
-        $button = new Button($this->database, $name, $link, $css_class, $params = []);
+        $button = new Button($this->database, $name, $link, $css_class, $params);
         $this->list["buttons"][] = $button;
 
         return $button;

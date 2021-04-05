@@ -422,7 +422,7 @@
 
     <tfoot>
     <tr n:if="count($group_actions) > 0">
-        <td colspan="{php print 1+count($actions)+count($columns)}">Všechny zakšrtnutné: <select id="group_action_link" name="group_action_link">
+        <td colspan="{php print 1+count($group_actions)+count($columns)}">Všechny zakšrtnutné: <select id="group_action_link" name="group_action_link">
                 <option value="">-- vyberte --</option>
                 {foreach $group_actions as $group_action}
                     <option value="{$group_action->link}">{$group_action->name}</option>
