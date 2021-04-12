@@ -609,7 +609,7 @@ class ListFactory extends Control
 
         if($this->dataSourceType == 'nette_database') {
             $pocet = $this->database->queryArgs($sql_strankovani, $this->list["sql_params"])->fetchField();
-        } elseif($this->dataSourceType == 'doctrine') {
+        } elseif($this->dataSourceType == 'doctrine') {  
             $pocet = $this->database->getConnection()->executeQuery($sql_strankovani, $this->list["sql_params"])->fetchOne();
         }
 
