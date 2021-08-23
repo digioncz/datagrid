@@ -44,12 +44,54 @@ class ListFactory extends Control
 
         $this->database = $database;
 
+        $this->monitor('Nette\Application\UI\Presenter');
+
         $this->list["columns"] = [];
         $this->list["buttons"] = [];
         $this->list["group_actions"] = [];
 
         // todo vymyslet lepsi zpusob ale autorizovat se proti ostatnim skirptum apod?
         $_SERVER["DIGIONLIST"] = true;
+
+    }
+
+    protected function attached($obj) : void
+    {
+        parent::attached($obj);
+        $this->list['obj'] = $obj;
+    }
+
+    public function handleExport($data) {
+
+        // parametr data se vyuziva na porovnani
+        if($data == 'all') {
+            $this->list['export_all'] = $data;
+        }
+
+        $this->prepare('export');
+
+        $this->template->export = true;
+
+        $this->template->render(__DIR__ . '/export.latte');
+
+
+        $head = [];
+        foreach($this->list["columns"] as $col) {
+            $head[] = $col->name;
+        }
+
+        // debug
+        /*
+        dump("csv hlavicka:");
+        dump($head);
+        dump($this->list["columns"]);
+        dump("csv data:");
+        dump($_POST["export"]);
+        */
+
+        $this->export($head, $_POST["export"]);
+
+        exit;
 
     }
 
@@ -282,7 +324,15 @@ class ListFactory extends Control
 
     public function render(): void
     {
+        $this->prepare();
 
+        // klasicke vykresleni
+        $this->template->render(__DIR__ . '/list.latte');
+
+    }
+
+    private function prepare($method = 'render')
+    {
 
         $this->overitRychlyFiltr();
 
@@ -730,7 +780,7 @@ class ListFactory extends Control
         \Tracy\Debugger::barDump($this->template->parameters );
 
         // pokud se exportuje vse
-        if(isset($_GET['list-export-all'])) {
+        if(isset($this->list['export_all'])) {
 
         } else {
             $sql = $sql." LIMIT ".$paginator->getLength()." OFFSET ".$paginator->getOffset();
@@ -754,38 +804,6 @@ class ListFactory extends Control
         // jako posledni, aby vse jiz bylo nastaveno
         $this->template->digionList = $this;
 
-        // pokud se exportuje
-        if(isset($_GET['list-export'])) {
-            $this->template->export = true;
-
-            $this->template->render(__DIR__ . '/export.latte');
-
-
-            $head = [];
-            foreach($this->list["columns"] as $col) {
-                $head[] = $col->name;
-            }
-
-            // debug
-            /*
-            dump("csv hlavicka:");
-            dump($head);
-            dump($this->list["columns"]);
-            dump("csv data:");
-            dump($_POST["export"]);
-            */
-
-            //dump($_POST["export"]);
-
-            $this->export($head, $_POST["export"]);
-        } else {
-
-            // klasicke vykresleni
-            $this->template->render(__DIR__ . '/list.latte');
-
-        }
-
-
     }
 
 
@@ -794,12 +812,14 @@ class ListFactory extends Control
         //headers
         if (ob_get_level()) ob_end_clean();
 
+        $nazev = 'export_'.date('Y-m-d Hi').".csv";
+
         header('Pragma: public');
         header('Expires: 0');
         header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
         header('Content-Description: File Transfer');
         header('Content-Type: text/csv');
-        header('Content-Disposition: attachment; filename=export.csv;');
+        header('Content-Disposition: attachment; filename='.$nazev.';');
         header('Content-Transfer-Encoding: binary');
 
         //open file pointer to standard output
