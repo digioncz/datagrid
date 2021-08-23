@@ -483,8 +483,8 @@
 
     <tr n:if="$digionList->csvExport">
         <td colspan="{php print count($columns)+$pridat+1}">
-            <a class="btn btn-sm btn-primary" href="{link this, (expand)$parameters}&list-export=1">Exportovat do CSV tuto stránku</a>
-            <a class="btn btn-sm btn-primary" href="{link this, (expand)$parameters}&list-export=1&list-export-all=1">Exportovat do CSV vše</a>
+            <a class="btn btn-sm btn-primary" href="{link export!, (expand)$parameters+['data' => 'current']}">Exportovat do CSV tuto stránku</a>
+            <a class="btn btn-sm btn-primary" href="{link export!, (expand)$parameters+['data' => 'all']}">Exportovat do CSV vše</a>
         </td>
     </tr>
     </tfoot>
