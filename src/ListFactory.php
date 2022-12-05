@@ -334,6 +334,9 @@ class ListFactory extends Control
     private function prepare($method = 'render')
     {
 
+        // reset pro vice listu / chyba
+        $this->list["sql_params"] = [];
+
         $this->overitRychlyFiltr();
 
         // vnitrni kontrola, pokud jsou sirky tak jesli soucet je 100

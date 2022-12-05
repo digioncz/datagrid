@@ -16,8 +16,6 @@ class Button
         $this->css_class = $css_class;
         $this->params = $params;
 
-        dump($this);
-
     }
 
 
