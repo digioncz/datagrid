@@ -6,6 +6,8 @@ use Nette\Database\SqlLiteral;
 class ListFactory extends Control
 {
 
+    private $debug = false;
+
     public $list;
     public $per_page_options = [10, 100, 1000, 'all'];
     public $per_page = 10;
@@ -37,6 +39,7 @@ class ListFactory extends Control
     public $sessionsSection;
 
     private $internalParameters = [];
+    private $apiParams = [];
 
     private $dataSourceType = 'nette_database';
 
@@ -103,6 +106,11 @@ class ListFactory extends Control
         $this->dataSourceType = $type;
     }
 
+    public function setApiParams($url, $hash, $check_certificate = true) {
+            $this->apiParams["api_url"] = $url;
+            $this->apiParams["api_hash"] = $hash;
+            $this->apiParams["api_check_certificate"] = $check_certificate;
+    }
 
     public function setHidableColumnsStatus($status) {
         $this->hidableColumns = $status;
@@ -198,7 +206,7 @@ class ListFactory extends Control
             $parser = new \PHPSQLParser\PHPSQLParser();
             $parsed = $parser->parse($sql);
 
-            // jsou dve moznosti - je to z hlavni tabulky a ebo to je z jine tabulky
+            // jsou dve moznosti - je to z hlavni tabulky a nebo to je z jine tabulky
             foreach($parsed["SELECT"] as $col) {
 
                 if(is_int(strpos($col["base_expr"], "*"))) {
@@ -218,6 +226,12 @@ class ListFactory extends Control
                         foreach($sloupce_sql as $s) {
                             $sloupce[$s['Field']] = $s;
                         }
+
+                    } elseif($this->dataSourceType == 'api') {
+
+                        $response = $this->zavolatUrl(['query' => 'SHOW COLUMNS FROM ' . $tabulka, 'format' => 'fetch_assoc', 'format_detail' => 'Field']);
+
+                        $sloupce = $response["data"];
 
                     }
 
@@ -261,6 +275,44 @@ class ListFactory extends Control
         $this->list["sql_params"] = $params;
 
     }
+
+    // pouziva se pri data source api
+    private function zavolatUrl($post_params = [])
+    {
+
+        $curl = curl_init();
+        curl_setopt($curl, CURLOPT_URL, $this->apiParams["api_url"]);
+        curl_setopt($curl, CURLOPT_SSLVERSION, 4);
+
+        curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
+        curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
+        curl_setopt($curl, CURLOPT_TIMEOUT, 1800);
+
+        curl_setopt($curl, CURLOPT_HTTPHEADER, array('Content-Type: application/json'));
+
+
+        // Set the request to POST
+        curl_setopt($curl, CURLOPT_POST, true);
+
+        // pridat vzdy hash
+        $post_params['hash'] = $this->apiParams["api_hash"];
+
+        curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($post_params));
+
+        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+
+        $data = curl_exec($curl);
+        curl_close($curl);
+
+        if($this->debug === true) {
+            dump($data);
+        }
+
+        $data = json_decode($data, true);
+
+        return $data;
+    }
+
 
     public function setDefaultSort($sort_query) {
 
@@ -335,7 +387,7 @@ class ListFactory extends Control
     {
 
         // reset pro vice listu / chyba
-        $this->list["sql_params"] = [];
+        //$this->list["sql_params"] = [];
 
         $this->overitRychlyFiltr();
 
@@ -457,8 +509,9 @@ class ListFactory extends Control
             $filtrovani_pole = [];
             foreach($parametry["s"] as $key => $val) {
 
+                $type = $parametry["stype"][$key];
 
-                if($val === "") { continue; }
+                if($val === "" && !in_array($type, ["is_empty", "is_not_empty"])) { continue; }
                 
                 $val = trim($val);
 
@@ -467,6 +520,7 @@ class ListFactory extends Control
 
             }
 
+            //dump($filtrovani_pole);
             $this->filter = $filtrovani_pole;
 
 
@@ -485,6 +539,8 @@ class ListFactory extends Control
             // projit znova a udelat podminky pro kazdy sloupec, ktery ma nejaky aktivni filtr
             $f = 0;
             foreach($filtrovani_pole as $filtr) {
+
+                $vlastni_zapis = false;
 
                 $prvni = false;
                 $posledni = false;
@@ -539,6 +595,19 @@ class ListFactory extends Control
 
                 }
 
+                // is_not_empty
+                if($filtr[1] == "is_empty") {
+                    $vlastni_zapis_txt = "(".$sloupec_original." IS NULL OR ".$sloupec_original." = '')";
+                    $vlastni_zapis = true;
+                }
+
+                if($filtr[1] == "is_not_empty") {
+                    $vlastni_zapis_txt = "(".$sloupec_original." IS NOT NULL OR ".$sloupec_original." != '')";
+                    $vlastni_zapis = true;
+                }
+
+
+
                 if($filtr[1] == "like") {
 
                     // pokud je hodnota is_null nebo is_not_null, meni se chovani
@@ -587,6 +656,7 @@ class ListFactory extends Control
                     $operator = "> ?";
                 }
 
+                // zrejme deprecated a mozno odebrat
                 if($filtr[1] == "is_null") {
                     $operator = "IS NULL";
                 }
@@ -594,6 +664,7 @@ class ListFactory extends Control
                 if($filtr[1] == "is_not_null") {
                     $operator = "IS NOT NULL";
                 }
+
 
                 if($filtr[1] == "special_date") {
                     $h = explode("||", $hodnota);
@@ -621,13 +692,18 @@ class ListFactory extends Control
                 $pridat = "";
                 if($prvni == false or $where_obsahovalo == true) { $pridat = " AND "; }
 
-                $sql_filtr = $pridat.$sloupec_original." ".$operator;
+                if($vlastni_zapis === true) {
+                    $sql_filtr = $pridat.$vlastni_zapis_txt;
+                } else {
+                    $sql_filtr = $pridat.$sloupec_original." ".$operator;
+                }
+
 
                 $sql = $sql.$sql_filtr;
 
 
                 // hodnotu pridame do parametru pro filtrovani - pro vsechny krome specialnich typu
-                if($filtr[1] != "special_date") {
+                if($filtr[1] != "special_date" && $vlastni_zapis != true) {
                     $this->list["sql_params"][] = $hodnota;
                 }
 
@@ -659,11 +735,19 @@ class ListFactory extends Control
             $sql_strankovani = "SELECT COUNT(DISTINCT(".$this->groupBy.")) FROM ".$sql_part[1];
         }
 
+        \Tracy\Debugger::log($sql_strankovani);
+        \Tracy\Debugger::log($this->list["sql_params"]);
 
         if($this->dataSourceType == 'nette_database') {
             $pocet = $this->database->queryArgs($sql_strankovani, $this->list["sql_params"])->fetchField();
         } elseif($this->dataSourceType == 'doctrine') {  
             $pocet = $this->database->getConnection()->executeQuery($sql_strankovani, $this->list["sql_params"])->fetchOne();
+        } elseif($this->dataSourceType == 'api') {
+
+            $response = $this->zavolatUrl(['query' => $sql_strankovani, 'query_params' => $this->list["sql_params"], 'format' => 'fetch_field']);
+
+            $pocet = $response["data"];
+
         }
 
         $page = $this->getParameter("page")?$this->getParameter("page"):1;
@@ -800,6 +884,12 @@ class ListFactory extends Control
             $rows = $this->database->queryArgs($sql, $this->list["sql_params"])->fetchAll();
         } elseif($this->dataSourceType == 'doctrine') {
             $rows = $this->database->getConnection()->executeQuery($sql, $this->list["sql_params"])->fetchAllAssociative();
+        } elseif($this->dataSourceType == 'api') {
+
+            $response = $this->zavolatUrl(['query' => $sql, 'query_params' => $this->list["sql_params"], 'format' => 'fetch_all']);
+
+            $rows = $response["data"];
+
         }
 
         $this->template->rows = $rows;

@@ -329,6 +329,8 @@
                             <option value="not_like" {if $selected == 'not_like'}selected{/if}>neobsahuje</option>
                             <option value="same" {if $selected == 'same'}selected{/if}>je rovno</option>
                             <option value="not_same" {if $selected == 'not_same'}selected{/if}>není rovno</option>
+                            <option value="is_empty" {if $selected == 'is_empty'}selected{/if}>je prázdné</option>
+                            <option value="is_not_empty" {if $selected == 'is_not_empty'}selected{/if}>není prázdné</option>
 
                             {* pro cisla specialne *}
                             {if $col->type == 'float'}
@@ -386,8 +388,15 @@
                     {elseif $col->format}
                         {if in_array($col->type, ['date', 'datetime']) && $row[$col->col] instanceof \DateTime}{$row[$col->col]->format($col->format)}
                         {else}
-                            {* pro formatovani to neni spravneho typu, vypiseme pokud je tam hodnota*}
-                            {if $row[$col->col] == '' or $row[$col->col] == null}{else}{$row[$col->col]}{/if}
+                            {try}
+                                {var $test_datum = new \DateTime($row[$col->col])}
+                                {$test_datum->format($col->format)}
+                            {else}
+                                {* pro formatovani to neni spravneho typu, vypiseme pokud je tam hodnota*}
+                                {if $row[$col->col] == '' or $row[$col->col] == null}{else}{$row[$col->col]}{/if}
+                            {/try}
+
+
                         {/if}
                     {else}
                         {if $col->escaping}{$row[$col->col]} {* klasicky vypis s escapovanim *}
