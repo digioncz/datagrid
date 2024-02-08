@@ -388,15 +388,15 @@
                     {elseif $col->format}
                         {if in_array($col->type, ['date', 'datetime']) && $row[$col->col] instanceof \DateTime}{$row[$col->col]->format($col->format)}
                         {else}
-                            {try}
-                                {var $test_datum = new \DateTime($row[$col->col])}
-                                {$test_datum->format($col->format)}
-                            {else}
-                                {* pro formatovani to neni spravneho typu, vypiseme pokud je tam hodnota*}
-                                {if $row[$col->col] == '' or $row[$col->col] == null}{else}{$row[$col->col]}{/if}
-                            {/try}
-
-
+                              {if $row[$col->col] == '' or $row[$col->col] == null}{else}
+                                {try}
+                                    {var $test_datum = new \DateTime($row[$col->col])}
+                                    {$test_datum->format($col->format)}
+                                {else}
+                                    {* pro formatovani to neni spravneho typu, vypiseme pokud je tam hodnota*}
+                                    {$row[$col->col]}
+                                {/try}
+                            {/if}
                         {/if}
                     {else}
                         {if $col->escaping}{$row[$col->col]} {* klasicky vypis s escapovanim *}
