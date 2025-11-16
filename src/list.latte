@@ -230,17 +230,17 @@
     <thead class="thead-light">
 
     {var $pridat = 1}
-    {if count($group_actions) > 0}{php $pridat = 1}{/if}
+    {if count($group_actions) > 0}{var $pridat = 1}{/if}
 
     <tr n:if="count($quickFilters) > 0">
-        <td colspan="{php print count($columns)+$pridat}" style="text-align: right">Rychlé filtry: {foreach $quickFilters as $filtr}
+        <td colspan="{count($columns)+$pridat}" style="text-align: right">Rychlé filtry: {foreach $quickFilters as $filtr}
               <a class="btn btn-primary btn-sm" href="{plink this, 'quick-filter' => $filtr[0]}">zobrazit {$filtr[1]}</a>
           {/foreach}</td>
     </tr>
 
     {var $zbyva_sirka = 100}
-    {if count($group_actions) > 0}{php $zbyva_sirka = $zbyva_sirka-2}{/if}
-    {if count($buttons) > 0}{php $zbyva_sirka = $zbyva_sirka-($sirka_action_tlacitka*count($buttons))}{/if}
+    {if count($group_actions) > 0}{var $zbyva_sirka = $zbyva_sirka-2}{/if}
+    {if count($buttons) > 0}{var $zbyva_sirka = $zbyva_sirka-($sirka_action_tlacitka*count($buttons))}{/if}
 
     {var $sirka_ciselny_sloupec = 6}
     {var $sirka_date_sloupec = 12}
@@ -252,26 +252,26 @@
     {* spocitat zname sloupce sloupec *}
     {foreach $columns as $col}
         {if $col->width}
-            {php $zbyva_sirka = $zbyva_sirka-$col->width}
-            {php $columns_zbyva--}
+            {var $zbyva_sirka = $zbyva_sirka-$col->width}
+            {do $columns_zbyva--}
         {elseif in_array($col->type, ['int', 'float'])}
-            {php $zbyva_sirka = $zbyva_sirka-$sirka_ciselny_sloupec}
-            {php $columns_zbyva--}
+            {var $zbyva_sirka = $zbyva_sirka-$sirka_ciselny_sloupec}
+            {do $columns_zbyva--}
         {elseif in_array($col->type, ['date'])}
-            {php $zbyva_sirka = $zbyva_sirka-$sirka_date_sloupec}
-            {php $columns_zbyva--}
+            {var $zbyva_sirka = $zbyva_sirka-$sirka_date_sloupec}
+            {do $columns_zbyva--}
         {elseif in_array($col->type, ['date_range'])}
-            {php $zbyva_sirka = $zbyva_sirka-$sirka_date_range_sloupec}
-            {php $columns_zbyva--}
+            {var $zbyva_sirka = $zbyva_sirka-$sirka_date_range_sloupec}
+            {do $columns_zbyva--}
         {/if}
     {/foreach}
 
 
     {* spocitat vsechny zbyvajici (textove) sloupec *}
     {if $columns_zbyva > 0}
-        {php $sirka_textovy_sloupec = floor($zbyva_sirka/$columns_zbyva)}
+        {var $sirka_textovy_sloupec = floor($zbyva_sirka/$columns_zbyva)}
     {else}
-        {php $sirka_textovy_sloupec = $zbyva_sirka}
+        {var $sirka_textovy_sloupec = $zbyva_sirka}
     {/if}
 
     <tr>
@@ -298,10 +298,10 @@
         {* zjistime, jestli u sebe maji buttony sirku *}
         {var $sirka_buttons = 0}
         {foreach $buttons as $button}
-            {php $sirka_buttons = $sirka_buttons+$button->width}
+            {var $sirka_buttons = $sirka_buttons+$button->width}
         {/foreach}
 
-        <th style="width: {if $sirka_buttons}{$sirka_buttons}{else}{php $sirka_sloupec_akce = $sirka_action_tlacitka*count($buttons)}{if $sirka_sloupec_akce == 0}8{else}{$sirka_sloupec_akce}{/if}{/if}%; text-align: center;">Akce{if $defaultHideSearch == true} <a class="showInlineSearch btn btn-sm btn-info">Zobrazit filtrování</a>{/if}</th>
+        <th style="width: {if $sirka_buttons}{$sirka_buttons}{else}{var  $sirka_sloupec_akce = $sirka_action_tlacitka*count($buttons)}{if $sirka_sloupec_akce == 0}8{else}{$sirka_sloupec_akce}{/if}{/if}%; text-align: center;">Akce{if $defaultHideSearch == true} <a class="showInlineSearch btn btn-sm btn-info">Zobrazit filtrování</a>{/if}</th>
 
     </tr>
 
@@ -355,7 +355,7 @@
                             {/foreach}
                         </select>
                     {elseif $col->filter_type == "date_range" or $col->filter_type == "datetime_range"}
-                        {if isset($filtrovani[$col->col])}{php $cast_datum = explode('||', $filtrovani[$col->col][2])}{/if}
+                        {if isset($filtrovani[$col->col])}{var $cast_datum = explode('||', $filtrovani[$col->col][2])}{/if}
                         <input class="filter_date_sum search_{$col->type}" type="hidden" name="s[{$col->col}]" value="{if isset($filtrovani[$col->col])}{$filtrovani[$col->col][2]}{/if}" />
                         <input class="filter_date_1 search_{$col->type}" placeholder="datum{if $col->filter_type == "datetime_range"} a čas{/if} od" style="width: 100%;" type="text" value="{if isset($filtrovani[$col->col])}{$cast_datum[0]}{/if}" />
                         <input class="filter_date_2 search_{$col->type}" placeholder="datum{if $col->filter_type == "datetime_range"} a čas{/if} do" style="width: 100%;" type="text" value="{if isset($filtrovani[$col->col])}{$cast_datum[1]}{/if}" />
@@ -404,7 +404,7 @@
                     {/if}
                     {/capture}
                     {$hodnota|noescape} {* vypsat *}
-                    {php $_POST['export'][$row['id']][$col->col] = $hodnota} {* vlozit do pole kvuli exportu *}
+                    {var $_POST['export'][$row['id']][$col->col] = $hodnota} {* vlozit do pole kvuli exportu *}
                 </td>
             {/foreach}
 
@@ -431,7 +431,7 @@
 
     <tfoot>
     <tr n:if="count($group_actions) > 0">
-        <td colspan="{php print 1+count($group_actions)+count($columns)}">Všechny zakšrtnutné: <select id="group_action_link" name="group_action_link">
+        <td colspan="{1+count($group_actions)+count($columns)}">Všechny zakšrtnutné: <select id="group_action_link" name="group_action_link">
                 <option value="">-- vyberte --</option>
                 {foreach $group_actions as $group_action}
                     <option value="{$group_action->link}">{$group_action->name}</option>
@@ -444,7 +444,7 @@
     {var $pridat = 0}
     {if count($group_actions) > 0}{php $pridat = 1}{/if}
     <tr class="digionList-strankovani">
-        <td colspan="{php print count($columns)+$pridat}">
+        <td colspan="{count($columns)+$pridat}">
 
                 {if isset($textove) &&  !$paginator->isFirst()}
                     <a class="btn btn-sm btn-default btn-secondary" n:href="this, (expand)$parameters, 'page' => 1">První</a>
@@ -485,13 +485,13 @@
     </tr>
 
     <tr>
-        <td style="font-style: italic;" colspan="{php print count($columns)+$pridat}">Zobrazuji záznamy {php print (($paginator->page-1)*$list->per_page)+1} - {php $kolik = ($paginator->page*$list->per_page)}{if $kolik > $pocet_radku_celkem}{$pocet_radku_celkem}{else}{$kolik}{/if} z celkem {$pocet_radku_celkem}.</td>
+        <td style="font-style: italic;" colspan="{count($columns)+$pridat}">Zobrazuji záznamy {(($paginator->page-1)*$list->per_page)+1} - {var $kolik = ($paginator->page*$list->per_page)}{if $kolik > $pocet_radku_celkem}{$pocet_radku_celkem}{else}{$kolik}{/if} z celkem {$pocet_radku_celkem}.</td>
         <td style="text-align: right;">Celkem {$pocet_radku_celkem} záznamů.</td>
     </tr>
 
 
     <tr n:if="$digionList->csvExport">
-        <td colspan="{php print count($columns)+$pridat+1}">
+        <td colspan="{count($columns)+$pridat+1}">
             <a class="btn btn-sm btn-primary" href="{link export!, (expand)$parameters+['data' => 'current']}">Exportovat do CSV tuto stránku</a>
             <a class="btn btn-sm btn-primary" href="{link export!, (expand)$parameters+['data' => 'all']}">Exportovat do CSV vše</a>
         </td>
