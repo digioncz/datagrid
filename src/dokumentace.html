@@ -1,112 +1,965 @@
-<html>
+<!DOCTYPE html>
+<html lang="cs">
 <head>
-        <title>Dokumentace DigionList</title>
+    <meta charset="UTF-8">
+    <title>Dokumentace Digioncz Datagrid 1.8.0</title>
 
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css">
 
-    <script src="{$basePath}/js/jquery-3.5.1.min.js"></script>
-
-
-
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-ho+j7jyWK8fNQe+A12Hb8AhRq26LrZ/JpcUGGOn+Y7RsweNrtN/tE3MoK7ZeZDyx" crossorigin="anonymous"></script>
-
-
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8f9fa; }
+        .doc-wrap { max-width: 1100px; margin: 0 auto; padding: 2rem 1rem 5rem; }
+        .doc-sidebar { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; font-size: 0.9rem; }
+        .doc-sidebar a { color: #495057; text-decoration: none; display: block; padding: 0.25rem 0; }
+        .doc-sidebar a:hover { color: #0d6efd; }
+        .doc-sidebar .lvl-2 { padding-left: 1rem; }
+        h1 { font-weight: 700; margin-bottom: 0.5rem; }
+        h2 { font-weight: 600; margin: 2.5rem 0 1rem; padding-top: 1rem; border-top: 2px solid #e9ecef; }
+        h3 { font-weight: 600; margin: 1.75rem 0 0.75rem; color: #212529; }
+        h4 { font-weight: 600; margin: 1.25rem 0 0.5rem; color: #343a40; font-size: 1.1rem; }
+        pre { background: #2d2d2d; color: #ccc; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+        pre code { background: transparent; color: inherit; padding: 0; font-size: 0.875rem; }
+        code { background: #f1f3f5; padding: 2px 6px; border-radius: 3px; color: #c7254e; font-size: 0.9em; }
+        .method-def { background: #fff; border-left: 4px solid #0d6efd; padding: 0.75rem 1rem; margin: 1rem 0; border-radius: 0 6px 6px 0; }
+        .method-def code.signature { display: block; background: transparent; color: #212529; font-size: 0.95rem; padding: 0; margin-bottom: 0.5rem; font-weight: 600; }
+        .method-def .desc { color: #495057; font-size: 0.95rem; }
+        .method-def .params { margin-top: 0.5rem; }
+        .method-def .params li { font-size: 0.875rem; }
+        .callout { border-radius: 6px; padding: 1rem 1.25rem; margin: 1rem 0; }
+        .callout-warn { background: #fff8e1; border-left: 4px solid #ffa000; }
+        .callout-danger { background: #fdecea; border-left: 4px solid #dc3545; }
+        .callout-info { background: #e7f3fe; border-left: 4px solid #2196f3; }
+        .callout-success { background: #edf7ed; border-left: 4px solid #28a745; }
+        .badge-version { background: #0d6efd; color: white; font-size: 0.7rem; padding: 0.2rem 0.5rem; border-radius: 10px; vertical-align: middle; }
+        table { background: white; }
+        table code { font-size: 0.85em; }
+        .hero { background: linear-gradient(135deg, #0d6efd, #6610f2); color: white; padding: 2.5rem 2rem; border-radius: 10px; margin-bottom: 2rem; }
+        .hero h1 { color: white; }
+        .hero .lead { opacity: 0.9; }
+        .toc-number { color: #adb5bd; font-size: 0.85rem; margin-right: 0.5rem; }
+    </style>
 </head>
 <body>
-<div class="container">
-<div class="row" style="width: 1200px; margin: 0 auto;">
-    <h3>Dokumentace DigionList</h3>
+<div class="doc-wrap">
 
-    <div class="row">
-        <p>Nástroj na efektivní vytváření tabulek z dat v SQL</p>
+    <div class="hero">
+        <h1>Digioncz Datagrid <span class="badge bg-light text-primary align-middle" style="font-size: 1rem;">v1.8.0</span></h1>
+        <p class="lead mb-1">Datagrid komponenta pro Nette Framework — filtrování, řazení, stránkování, export, hromadné akce.</p>
+        <small>Autor: Ondřej Žaluď · digion.cz · licence MIT · vyžaduje PHP 8.3+, Nette 3.x</small>
     </div>
 
+    <div class="row">
+        <aside class="col-md-3">
+            <nav class="doc-sidebar">
+                <strong>Obsah</strong>
+                <a href="#uvod">1. Úvod</a>
+                <a href="#novinky">2. Novinky v 1.8.0</a>
+                <a href="#instalace">3. Instalace</a>
+                <a href="#zaklad">4. Základní použití</a>
+                <a href="#api-list">5. API: ListFactory</a>
+                <a class="lvl-2" href="#api-list-konfigurace">5.1 Konfigurace</a>
+                <a class="lvl-2" href="#api-list-sloupce">5.2 Sloupce</a>
+                <a class="lvl-2" href="#api-list-tlacitka">5.3 Tlačítka a akce</a>
+                <a class="lvl-2" href="#api-list-filtry">5.4 Filtry a vyhledávání</a>
+                <a class="lvl-2" href="#api-list-razeni">5.5 Řazení</a>
+                <a class="lvl-2" href="#api-list-strankovani">5.6 Stránkování</a>
+                <a class="lvl-2" href="#api-list-ostatni">5.7 Ostatní</a>
+                <a href="#api-column">6. API: Column</a>
+                <a href="#api-button">7. API: Button</a>
+                <a href="#typy-sloupcu">8. Typy sloupců</a>
+                <a href="#filtrovani">9. Filtrování</a>
+                <a href="#renderer">10. Vlastní renderer</a>
+                <a href="#group-actions">11. Hromadné akce</a>
+                <a href="#quick-filters">12. Quick filtry</a>
+                <a href="#csv-export">13. CSV export</a>
+                <a href="#multi-list">14. Více listů na stránce</a>
+                <a href="#datove-zdroje">15. Datové zdroje</a>
+                <a href="#bezpecnost">16. Bezpečnost</a>
+                <a href="#priklad">17. Kompletní příklad</a>
+                <a href="#interne">18. Jak to funguje uvnitř</a>
+                <a href="#changelog">19. Changelog</a>
+            </nav>
+        </aside>
 
-    <h4>Základní zápis</h4>
+        <main class="col-md-9">
 
-    <code>
-        $list = new \DigionList($this->database);<br><br>
+            <section id="uvod">
+                <h2><span class="toc-number">1.</span>Úvod</h2>
+                <p>Digioncz Datagrid je komponenta pro Nette Framework, která převede SQL dotaz (Nette Database, Doctrine DBAL nebo vzdálené API) na interaktivní tabulku s filtrováním, řazením, stránkováním, hromadnými akcemi a CSV exportem.</p>
 
+                <h4>Klíčové vlastnosti</h4>
+                <ul>
+                    <li>Minimum kódu na vytvoření tabulky — definujete pouze SQL dotaz a sloupce.</li>
+                    <li>Automatické filtrování sloupce pomocí <code>WHERE</code> klauzule (různé operátory).</li>
+                    <li>Řazení kliknutím na záhlaví sloupce.</li>
+                    <li>Stránkování přes <code>Nette\Utils\Paginator</code>, s volbou počtu na stránku a uložením do session.</li>
+                    <li>Hromadné akce (checkbox + POST).</li>
+                    <li>Přednastavené "quick filtry".</li>
+                    <li>CSV export aktuální stránky i všech záznamů.</li>
+                    <li>Více nezávislých listů na jedné stránce (od v1.8.0).</li>
+                    <li>Vlastní renderery pro buňky, podmíněné třídy pro řádky (<code>setRowClass</code>).</li>
+                </ul>
+            </section>
 
-        $list->setSqlItemCount($this->database->table("nazev_tabulka")->count());<br><br>
+            <section id="novinky">
+                <h2><span class="toc-number">2.</span>Novinky ve verzi 1.8.0</h2>
 
-        $list->setSql('SELECT id, cena, nazev FROM nazev_tabulka');<br><br>
+                <div class="callout callout-danger">
+                    <strong>Bezpečnostní opravy</strong> — verze 1.8.0 obsahuje několik kritických bezpečnostních oprav. Doporučujeme povýšit co nejdříve.
+                </div>
 
+                <h4>Bezpečnost</h4>
+                <ul>
+                    <li><strong>Whitelist sloupce pro řazení</strong> — parametr <code>sort</code> z URL je validován proti registrovaným sloupcům (<code>addColumn</code>) a explicitně povoleným sloupcům (<code>addSortableColumn</code>). Nevalidní hodnota se ignoruje.</li>
+                    <li><strong>Whitelist směru řazení</strong> — <code>sort_w</code> je validován proti <code>['ASC','DESC']</code>, fallback na <code>ASC</code>. Zavírá SQL injection v <code>ORDER BY</code>.</li>
+                    <li><strong>Whitelist operátorů filtrů</strong> — hodnota <code>stype[col]</code> z URL je ověřena proti whitelistu povolených operátorů (<code>same</code>, <code>not_same</code>, <code>like</code>, <code>not_like</code>, <code>is_empty</code>, <code>is_not_empty</code>, <code>smaller</code>, <code>bigger</code> atd.).</li>
+                    <li><strong>Whitelist sloupce filtru</strong> — filtrovat lze pouze podle sloupců registrovaných přes <code>addColumn</code>.</li>
+                    <li>Odstranění <code>{dump}</code> z produkční šablony.</li>
+                    <li>Odstranění <code>|noescape</code> na hodnotách ve <code>select</code> filtrů (hodnoty z <code>setFilterData</code> jsou nyní bezpečně escapovány).</li>
+                    <li><strong>CSRF token pro hromadné akce</strong> — datagrid generuje token (<code>getCsrfToken()</code>), JS ho posílá v POST poli <code>_sec</code> a handler ho ověří přes <code>verifyToken()</code>. Viz sekce <a href="#group-actions">Hromadné akce</a> a <a href="#bezpecnost">Bezpečnost</a>.</li>
+                </ul>
 
+                <h4>Robustnost</h4>
+                <ul>
+                    <li><strong>COUNT přes subquery</strong> — <code>SELECT COUNT(*) FROM ($sql) AS _count_table</code>. Nahrazuje křehký <code>explode("FROM", $sql)</code>, funguje spolehlivě s <code>JOIN</code>, <code>GROUP BY</code>, aliasy.</li>
+                    <li><strong>CSV export přes <code>CallbackResponse</code></strong> — nahrazen <code>exit</code>/<code>die</code>, zachovává Nette lifecycle (destruktory, Tracy).</li>
+                    <li><strong>Opravený colspan</strong> v stránkování, info řádku a exportu — správně zohledňuje akční sloupec a checkbox sloupec.</li>
+                </ul>
 
-        $list->addColumn('id', 'float', 'Id')->setWidth(5);<br>
-        $list->addColumn('cena', 'text', 'Cena');<br>
-        $list->addColumn('nazev', 'text', 'Název')->setWidth(30);<br><br>
+                <h4>Víc listů na stránce</h4>
+                <ul>
+                    <li><strong>Scoped DOM id a jQuery selektory</strong> — <code>selectAll-{name}</code>, <code>doGroupAction-{name}</code>, <code>group_action_link-{name}</code>. Všechny JS handlery omezené na <code>#digionczDatagrid-{name}</code>.</li>
+                    <li><strong>Prefixované form inputy</strong> — všechna jména vstupů nesou prefix <code>{componentName}-</code>, po submitu Nette automaticky namapuje na správnou komponentu.</li>
+                    <li><strong>Scoped <code>quick-filter</code></strong> — čte se přes <code>$this-&gt;getParameter('quick-filter')</code> místo globálního <code>$_GET</code>.</li>
+                    <li><strong>Metoda <code>saveState()</code></strong> — zachovává state listu při generování URL z jakékoli komponenty na stránce. Dva listy si neprorazí stav.</li>
+                </ul>
 
-        $list->setDefaultSort("id ASC");<br><br>
+                <h4>Nová API</h4>
+                <ul>
+                    <li><code>addSortableColumn(string $col)</code> — povolí řazení podle sloupce, který není v <code>addColumn</code> (třeba alias z JOINu, skrytý sloupec).</li>
+                </ul>
 
+                <h4>Drobnosti</h4>
+                <ul>
+                    <li>Šipka řazení (▲/▼) v záhlaví je nyní klikací — je součástí odkazu, ne <code>::after</code> pseudo-elementu na <code>&lt;th&gt;</code>.</li>
+                    <li>Překlep "zakšrtnutné" → "zaškrtnuté".</li>
+                    <li><code>setDefaultSort()</code> validuje směr (<code>ASC</code>/<code>DESC</code>) whitelistem.</li>
+                </ul>
+            </section>
 
-        $list->addButton('Detail', 'akceDetail', 'btn btn-sm btn-primary');<br>
-        $list->addButton('Vymazat', 'akceVamazat', 'btn btn-sm btn-danger');<br><br>
+            <section id="instalace">
+                <h2><span class="toc-number">3.</span>Instalace</h2>
+                <pre><code class="language-bash">composer require digioncz/datagrid</code></pre>
+
+                <p>Ve výchozím stavu datagrid používá <code>Nette\Database</code>. Pro Doctrine nebo vzdálené API viz sekce <a href="#datove-zdroje">Datové zdroje</a>.</p>
+
+                <h4>Registrace komponenty v presenteru</h4>
+<pre><code class="language-php">use Digioncz\Datagrid\ListFactory;
+
+class ProduktyPresenter extends Nette\Application\UI\Presenter
+{
+    public function __construct(
+        private Nette\Database\Explorer $database
+    ) {}
+
+    protected function createComponentSeznamProduktu(): ListFactory
+    {
+        $list = new ListFactory($this->database);
+
+        $list->setSql('SELECT id, nazev, cena, vytvoreno FROM produkty');
+
+        $list-&gt;addColumn('id', 'float', 'ID')-&gt;setWidth(5);
+        $list-&gt;addColumn('nazev', 'text', 'Název')-&gt;setWidth(50);
+        $list-&gt;addColumn('cena', 'float', 'Cena')-&gt;setWidth(15);
+        $list-&gt;addColumn('vytvoreno', 'datetime', 'Vytvořeno', 'd.m.Y H:i');
+
+        $list-&gt;setDefaultSort('id DESC');
+        $list-&gt;showToolbarSearch(true);
+        $list-&gt;csvExport(true);
 
         return $list;
+    }
+}</code></pre>
 
-    </code>
+                <h4>Vykreslení v šabloně</h4>
+<pre><code class="language-html">&lt;h1&gt;Seznam produktů&lt;/h1&gt;
+{control seznamProduktu}</code></pre>
+            </section>
 
+            <section id="zaklad">
+                <h2><span class="toc-number">4.</span>Základní použití</h2>
 
+                <p>Nejjednodušší příklad — seznam uživatelů s třemi sloupci, řazením podle id, vyhledávacím řádkem a tlačítkem detailu:</p>
 
+<pre><code class="language-php">protected function createComponentSeznamUzivatelu(): ListFactory
+{
+    $list = new ListFactory($this-&gt;database);
 
+    $list-&gt;setSql('SELECT id, jmeno, email, registrace FROM uzivatele');
 
-    <h4>Příklady:</h4>
+    $list-&gt;addColumn('id', 'float', 'ID')-&gt;setWidth(8);
+    $list-&gt;addColumn('jmeno', 'text', 'Jméno')-&gt;setWidth(30);
+    $list-&gt;addColumn('email', 'text', 'E-mail')-&gt;setWidth(35);
+    $list-&gt;addColumn('registrace', 'datetime', 'Registrace', 'd.m.Y');
 
-    <table class="table table-stripped table-hover">
+    $list-&gt;setDefaultSort('id DESC');
+    $list-&gt;showToolbarSearch();
 
-        <thead>
-        <tr>
-            <th>Problém</th>
-            <th>Řešení</th>
-            <th>Poznámka</th>
-        </tr>
-        </thead>
+    $list-&gt;addButton('Detail', 'detail', 'btn btn-sm btn-primary');
 
-        <tr>
-            <td>Jiné ID pro button</td>
-            <td><code>$list->addButton('Detail záznamu', 'stitkyDetail', 'btn btn-sm btn-primary', ['id' => 'jiny_sloupec']);</code></td>
-            <td>předává se název sloupce</td>
-        </tr>
+    return $list;
+}</code></pre>
 
-        <tr>
-            <td>Onclick akce na tlačítku</td>
-            <td><code>$list->addButton('Detail záznamu', 'stitkyDetail', 'btn btn-sm btn-primary', ['onclick' => "return confirm('Opravdu?')"]);</code></td>
-            <td>předává se název sloupce</td>
-        </tr>
+                <div class="callout callout-info">
+                    <strong>Tip:</strong> Sloupec, který není potřeba přepisovat (typicky ID), má smysl mít typ <code>float</code>. Ten zajistí užší šířku a správné zarovnání.
+                </div>
+            </section>
 
-        <tr>
-            <td>Funkce přes addSimpleAction</td>
-            <td>
-                Část v listu - druhý parametr musí být absolutní URL<br><br>
-                <code>$list->addSimpleAction("Upravit záznamy", $this->link('//upravitZaznamy'));</code>
+            <section id="api-list">
+                <h2><span class="toc-number">5.</span>API: ListFactory</h2>
 
-                <br><br>
-                Funkce, která to zpracovává<br><br>
+                <h3 id="api-list-konfigurace">5.1 Konfigurace</h3>
 
-                <code>public function renderZaraditDoFronty() {<br>
+                <div class="method-def">
+                    <code class="signature">__construct($database)</code>
+                    <div class="desc">Přijímá <code>Nette\Database\Explorer</code> (nebo kompatibilní objekt). Pro Doctrine DBAL použijte příslušný connection. Pro API režim můžete předat <code>null</code>.</div>
+                </div>
 
-                $ids = $_POST["ids"];<br><br>
+                <div class="method-def">
+                    <code class="signature">setSql(string $sql, array $params = []): void</code>
+                    <div class="desc">Nastaví SQL dotaz. SQL nesmí obsahovat <code>ORDER BY</code>, <code>LIMIT</code> ani <code>OFFSET</code> — ty si knihovna řídí sama. Druhý parametr jsou hodnoty placeholderů (<code>?</code>).</div>
+                    <pre style="margin-top: 0.5rem;"><code class="language-php">$list-&gt;setSql(
+    'SELECT p.*, k.nazev AS kategorie FROM produkty p JOIN kategorie k ON p.id_kategorie = k.id WHERE p.aktivni = ?',
+    [1]
+);</code></pre>
+                    <div class="callout callout-info" style="margin-top: 0.5rem; font-size: 0.9em;">
+                        Pokud SQL obsahuje <code>*</code> (např. <code>SELECT *</code> nebo <code>t.*</code>), knihovna automaticky načte seznam sloupců přes <code>SHOW COLUMNS</code> a rozepíše hvězdičku.
+                    </div>
+                </div>
 
-                $arr = [];<br>
-                $arr["neco"] = 1;<br><br>
+                <div class="method-def">
+                    <code class="signature">setSqlItemCount(?int $cnt): void</code>
+                    <div class="desc">Dodá počet záznamů ručně. Je-li nastaven, knihovna <strong>neprovádí</strong> automatický <code>COUNT</code> dotaz (úspora u drahých dotazů). Hodnota musí odpovídat reálnému počtu řádků (u <code>groupBy</code> počtu skupin), jinak bude stránkování špatně. <code>null</code> vrátí automatické počítání.</div>
+                </div>
 
-                $this->database->table("tabulka")->where('odeslano', 0)->where("id IN (?)", $ids)->update($arr);<br><br>
+                <div class="method-def">
+                    <code class="signature">setDefaultSort(string $sort_query): void</code>
+                    <div class="desc">Výchozí řazení. Formát <code>"sloupec SMER"</code>, např. <code>"vytvoreno DESC"</code>. Směr je validován whitelistem.</div>
+                </div>
 
-                $data = [];<br>
-                $data["hlaska"] = count($ids)." záznamů zprcováno";<br><br>
+                <div class="method-def">
+                    <code class="signature">setRowsPerPage(array $options, int|string $default): void</code>
+                    <div class="desc">Volby pro počet na stránku. Default musí být v poli.</div>
+                    <pre style="margin-top: 0.5rem;"><code class="language-php">$list-&gt;setRowsPerPage([20, 50, 100, 'all'], 50);</code></pre>
+                </div>
 
-                // druha varianta je vratit klic presmerovani a v nem kompleni url, kam se stranka presmeruje<br><br>
+                <div class="method-def">
+                    <code class="signature">setCustomHtml(string $html): void</code>
+                    <div class="desc">HTML vloženo před tabulku. <strong>Pozor:</strong> není escapováno. Používejte jen s důvěryhodným vstupem.</div>
+                </div>
 
-                $this->sendJson($data);<br><br>
+                <div class="method-def">
+                    <code class="signature">setCompactMode(): self</code>
+                    <div class="desc">Zapne kompaktní režim (menší padding buněk).</div>
+                </div>
 
-                }</code></td>
-        </tr>
+                <div class="method-def">
+                    <code class="signature">includeJqueryUi(bool $status): void</code>
+                    <div class="desc">Vloží jQuery UI z CDN — potřebné pro datepicker (<code>date</code>/<code>datetime</code> filtry). Pokud už máte jQuery UI v layoutu, nepoužívejte.</div>
+                </div>
 
-    </table>
+                <div class="method-def">
+                    <code class="signature">setDataSourceType(string $type): void</code>
+                    <div class="desc">Typ zdroje: <code>nette_database</code> (default), <code>doctrine</code>, <code>api</code>.</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">setApiParams(string $url, string $hash, bool $check_certificate = true, int $timeout = 120): void</code>
+                    <div class="desc">Nastavení pro API režim. Hash se posílá v každém požadavku pro autentizaci.</div>
+                </div>
+
+                <h3 id="api-list-sloupce">5.2 Sloupce</h3>
+
+                <div class="method-def">
+                    <code class="signature">addColumn(string $col, string $type, string $name, ?string $format = null): Column</code>
+                    <div class="desc">Přidá sloupec. Vrací instanci <code>Column</code> pro fluent chaining.</div>
+                    <ul class="params">
+                        <li><code>$col</code> — název sloupce/aliasu v SQL selectu</li>
+                        <li><code>$type</code> — <code>text</code>, <code>float</code>, <code>date</code>, <code>datetime</code></li>
+                        <li><code>$name</code> — popisek pro záhlaví</li>
+                        <li><code>$format</code> — pouze pro <code>date</code>/<code>datetime</code>, např. <code>'d.m.Y H:i'</code></li>
+                    </ul>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">addSortableColumn(string $col): self</code>
+                    <span class="badge bg-success">v1.8.0</span>
+                    <div class="desc">Povolí řazení podle sloupce, který <strong>není</strong> registrován přes <code>addColumn</code>. Sloupec ale musí reálně existovat v SQL. Typicky skrytý sloupec nebo alias z JOINu pro technické řazení.</div>
+                    <pre style="margin-top: 0.5rem;"><code class="language-php">$list-&gt;setSql('SELECT p.id, p.nazev, k.poradi AS k_poradi FROM produkty p JOIN kategorie k ...');
+$list-&gt;addColumn('nazev', 'text', 'Název');
+$list-&gt;addSortableColumn('k_poradi'); // pouzitelne v URL: ?sort=k_poradi</code></pre>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">getColumn(string $col): Column|false</code>
+                    <div class="desc">Vrátí instanci <code>Column</code> podle klíče, nebo <code>false</code>.</div>
+                </div>
+
+                <h3 id="api-list-tlacitka">5.3 Tlačítka a akce</h3>
+
+                <div class="method-def">
+                    <code class="signature">addButton(string $name, string $link, string $css_class = '', array $params = []): Button</code>
+                    <div class="desc">Přidá akční tlačítko do pravého sloupce. <code>$link</code> je název handleru presenteru, ke kterému se automaticky předá <code>$row['id']</code>.</div>
+                    <ul class="params">
+                        <li><code>$params['id']</code> — jméno jiného sloupce jako <code>id</code> pro link</li>
+                        <li><code>$params['onclick']</code> — JS onclick handler</li>
+                    </ul>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">addSimpleAction(string $name, string $link): void</code>
+                    <div class="desc">Přidá položku do dropdownu hromadných akcí. Kliknutí pošle POST s polem <code>ids</code> vybraných řádků (a CSRF tokenem <code>_sec</code>) na absolutní URL (<code>link('//akce')</code>).</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">getCsrfToken(): string</code>
+                    <div class="desc">Vrátí (a při prvním volání vygeneruje) CSRF token uložený v session. JS ho s hromadnou akcí posílá automaticky v POST poli <code>_sec</code>; ručně ho potřebujete jen při vlastním odeslání.</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">verifyToken(?string $token): bool</code>
+                    <div class="desc">Ověří CSRF token hromadné akce. Zavolejte v handleru: <code>$this['<i>nazevKomponenty</i>']-&gt;verifyToken($this-&gt;getHttpRequest()-&gt;getPost('_sec'))</code>. Bez ověření není CSRF ochrana aktivní.</div>
+                </div>
+
+                <h3 id="api-list-filtry">5.4 Filtry a vyhledávání</h3>
+
+                <div class="method-def">
+                    <code class="signature">showToolbarSearch(bool $rozsireny_rezim = false): void</code>
+                    <div class="desc">Zobrazí řádek s filtry pod záhlaví. V rozšířeném režimu přidává select s výběrem operátoru (je rovno, obsahuje, menší, atd.).</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">hideToolbarSearch(): void</code>
+                    <div class="desc">Skryje filtrovací řádek.</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">defaultHideSearch(bool $status): void</code>
+                    <div class="desc">Pokud je true, filtrovací řádek je skrytý a zobrazí se až po kliknutí na "Zobrazit filtrování". Aktivní filtry ho ale drží viditelný.</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">addQuickFilter(string $name_internal, string $name, array $filter_data): self</code>
+                    <div class="desc">Přidá přednastavený ("rychlý") filtr. Viz <a href="#quick-filters">Quick filtry</a>.</div>
+                </div>
+
+                <h3 id="api-list-razeni">5.5 Řazení</h3>
+
+                <div class="method-def">
+                    <code class="signature">setDefaultSort(string $sort_query): void</code>
+                    <div class="desc">Viz výše v Konfiguraci.</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">addSortableColumn(string $col): self</code>
+                    <div class="desc">Viz výše ve Sloupcích.</div>
+                </div>
+
+                <h3 id="api-list-strankovani">5.6 Stránkování</h3>
+
+                <div class="method-def">
+                    <code class="signature">setRowsPerPage(array $options, int|string $default): void</code>
+                    <div class="desc">Viz Konfigurace.</div>
+                </div>
+
+                <p>Volba počtu na stránku se ukládá do Nette session sekce <code>Digioncz.Datagrid</code> pod klíčem <code>{presenter}:{component}</code>, takže zůstává zachovaná napříč požadavky pro každý list samostatně.</p>
+
+                <h3 id="api-list-ostatni">5.7 Ostatní</h3>
+
+                <div class="method-def">
+                    <code class="signature">setRowClass(callable $callback): void</code>
+                    <div class="desc">Callback, který pro každý řádek vrací CSS třídu (nebo prázdný řetězec). Výsledek jde do <code>class</code> atributu bez escapování.</div>
+                    <pre style="margin-top: 0.5rem;"><code class="language-php">$list-&gt;setRowClass(function($row) {
+    if ($row['stav'] === 'chyba') return 'table-danger';
+    if ($row['stav'] === 'hotovo') return 'table-success';
+    return '';
+});</code></pre>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">groupBy(string $groupBy): void</code>
+                    <div class="desc">SQL <code>GROUP BY</code> klauzule. Bude aplikováno na hlavní dotaz i COUNT.</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">csvExport(bool $status): void</code>
+                    <div class="desc">Zapne tlačítka "Exportovat do CSV tuto stránku" a "Exportovat do CSV vše".</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">setHidableColumnsStatus(bool $status): void</code>
+                    <div class="desc">Zapne možnost uživatelsky skrýt jednotlivé sloupce (checkbox v záhlaví).</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">saveState(array &amp;$params): void</code>
+                    <span class="badge bg-success">v1.8.0</span>
+                    <div class="desc">Nette lifecycle metoda. Zachovává state listu (<code>sort</code>, <code>sort_w</code>, <code>page</code>, <code>s</code>, <code>stype</code>, <code>quick-filter</code>) při generování URL kdekoli na stránce. Nevolat přímo.</div>
+                </div>
+            </section>
+
+            <section id="api-column">
+                <h2><span class="toc-number">6.</span>API: Column</h2>
+
+                <p>Instance vrácená z <code>addColumn()</code>. Umožňuje další konfiguraci fluent stylem.</p>
+
+                <div class="method-def">
+                    <code class="signature">setWidth(int|false $width): self</code>
+                    <div class="desc">Šířka sloupce v procentech. Součet všech šířek sloupců + tlačítek by měl dát 100 % (resp. 98 % pokud jsou group actions). Knihovna to kontroluje a shodí výjimku.</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">setFilterType(string $type): self</code>
+                    <div class="desc">Typ filtrovacího inputu: <code>input</code> (výchozí), <code>select</code>, <code>date_range</code>, <code>datetime_range</code>.</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">setFilterData(array $data): self</code>
+                    <div class="desc">Nastaví data pro select filter (<code>[hodnota_v_db =&gt; popisek]</code>). Automaticky přepne <code>filter_type</code> na <code>select</code>.</div>
+                    <pre style="margin-top: 0.5rem;"><code class="language-php">$list-&gt;addColumn('stav', 'text', 'Stav')
+    -&gt;setFilterData([
+        'novy' =&gt; 'Nový',
+        'zpracovava' =&gt; 'Zpracovává se',
+        'hotovo' =&gt; 'Hotovo',
+    ]);</code></pre>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">disableFilter(): self · enableFilter(): self</code>
+                    <div class="desc">Vypne/zapne filtr pro sloupec.</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">disableSort(): self · enableSort(): self</code>
+                    <div class="desc">Vypne/zapne řazení podle sloupce.</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">disableEscaping(): self · enableEscaping(): self</code>
+                    <div class="desc">Vypne/zapne HTML escapování hodnoty. Při vypnutí HTML ze sloupce jde bez úpravy do výstupu — <strong>pozor na XSS</strong>, používejte pouze s důvěryhodným obsahem.</div>
+                </div>
+
+                <div class="method-def">
+                    <code class="signature">setRenderer(callable $callback): self</code>
+                    <div class="desc">Vlastní renderer buňky. Callback dostane celý řádek (<code>$row</code>) a vrací HTML řetězec. Výstup <strong>nemá</strong> být escapován knihovnou — zodpovídáte za něj.</div>
+                    <pre style="margin-top: 0.5rem;"><code class="language-php">$list-&gt;addColumn('avatar', 'text', 'Avatar')
+    -&gt;setRenderer(function($row) {
+        return '&lt;img src="' . htmlspecialchars($row['avatar_url']) . '" width="32"&gt;';
+    });</code></pre>
+                </div>
+            </section>
+
+            <section id="api-button">
+                <h2><span class="toc-number">7.</span>API: Button</h2>
+
+                <p>Instance vrácená z <code>addButton()</code>.</p>
+
+                <div class="method-def">
+                    <code class="signature">setWidth(int|false $width): self</code>
+                    <div class="desc">Šířka tlačítka v procentech (výchozí 11 %). Součet šířek ovlivňuje výpočet textových sloupců.</div>
+                </div>
+            </section>
+
+            <section id="typy-sloupcu">
+                <h2><span class="toc-number">8.</span>Typy sloupců</h2>
+
+                <table class="table table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Typ</th>
+                            <th>Použití</th>
+                            <th>Default filtr</th>
+                            <th>Formát</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>text</code></td>
+                            <td>Obecný text, VARCHAR, TEXT</td>
+                            <td><code>input</code> + LIKE</td>
+                            <td>—</td>
+                        </tr>
+                        <tr>
+                            <td><code>float</code></td>
+                            <td>Čísla (INT, DECIMAL, FLOAT)</td>
+                            <td><code>input</code> + operátory (&lt;, &gt;, =, …)</td>
+                            <td>—</td>
+                        </tr>
+                        <tr>
+                            <td><code>date</code></td>
+                            <td>DATE</td>
+                            <td><code>date_range</code> (od — do)</td>
+                            <td><code>'d.m.Y'</code>, <code>'Y-m-d'</code></td>
+                        </tr>
+                        <tr>
+                            <td><code>datetime</code></td>
+                            <td>DATETIME / TIMESTAMP</td>
+                            <td><code>datetime_range</code> (od — do s časem)</td>
+                            <td><code>'d.m.Y H:i'</code>, …</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <p>Formátování datumů: pokud hodnota v databázi je string parsovatelný přes <code>new \DateTime()</code>, knihovna ho automaticky přeformátuje podle zadaného formátu.</p>
+
+                <p>Datové typy <code>date</code> a <code>datetime</code> automaticky zapnou <code>jQuery UI datepicker</code> — pokud ho ještě nemáte v layoutu, volejte <code>$list-&gt;includeJqueryUi(true)</code>.</p>
+            </section>
+
+            <section id="filtrovani">
+                <h2><span class="toc-number">9.</span>Filtrování</h2>
+
+                <h3>Operátory</h3>
+
+                <p>Pokud je zapnutý rozšířený toolbar (<code>showToolbarSearch(true)</code>), uživatel volí operátor z dropdown menu. Seznam povolených operátorů (whitelist, v1.8.0):</p>
+
+                <table class="table table-sm table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Interní kód</th>
+                            <th>Popis</th>
+                            <th>SQL</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>same</code></td><td>je rovno</td><td><code>= ?</code></td></tr>
+                        <tr><td><code>not_same</code></td><td>není rovno</td><td><code>!= ?</code></td></tr>
+                        <tr><td><code>like</code></td><td>obsahuje</td><td><code>LIKE %?%</code></td></tr>
+                        <tr><td><code>not_like</code></td><td>neobsahuje</td><td><code>NOT LIKE %?%</code></td></tr>
+                        <tr><td><code>is_empty</code></td><td>je prázdné</td><td><code>IS NULL OR = ''</code></td></tr>
+                        <tr><td><code>is_not_empty</code></td><td>není prázdné</td><td><code>IS NOT NULL AND != ''</code></td></tr>
+                        <tr><td><code>smaller</code></td><td>menší než</td><td><code>&lt; ?</code></td></tr>
+                        <tr><td><code>smaller_equal</code></td><td>menší nebo rovno</td><td><code>&lt;= ?</code></td></tr>
+                        <tr><td><code>bigger</code></td><td>větší než</td><td><code>&gt; ?</code></td></tr>
+                        <tr><td><code>bigger_equal</code></td><td>větší nebo rovno</td><td><code>&gt;= ?</code></td></tr>
+                        <tr><td><code>special_date</code></td><td>rozsah dat</td><td><code>&gt;= ? AND &lt;= ?</code></td></tr>
+                    </tbody>
+                </table>
+
+                <h3>Select filtr</h3>
+
+                <p>Sloupec s omezenou sadou hodnot — místo textového vstupu se zobrazí dropdown:</p>
+
+<pre><code class="language-php">$list-&gt;addColumn('stav', 'text', 'Stav objednávky')
+    -&gt;setFilterData([
+        'novy' =&gt; 'Nová',
+        'zaplaceno' =&gt; 'Zaplacená',
+        'odeslano' =&gt; 'Odeslaná',
+        'zruseno' =&gt; 'Zrušená',
+    ]);</code></pre>
+
+                <h3>Date range</h3>
+
+                <p>Automaticky pro typy <code>date</code> a <code>datetime</code>. Uživatel zadá rozsah dvou dat, knihovna vygeneruje <code>WHERE sloupec &gt;= ? AND sloupec &lt;= ?</code>. Pokud zadá jen jednu mez, doplní se <code>1970-01-01</code> nebo <code>2099-01-01</code>.</p>
+
+                <h3>Ruční operátor na konkrétním sloupci</h3>
+
+<pre><code class="language-php">// zapnout vyhledavaci radek, ale BEZ dropdownu operatoru
+$list-&gt;showToolbarSearch(false);
+
+// nastavit na jednotlivem sloupci mod rovnosti misto LIKE
+$col = $list-&gt;addColumn('kod', 'text', 'Kód');
+$col-&gt;filter_mode = 'same';</code></pre>
+            </section>
+
+            <section id="renderer">
+                <h2><span class="toc-number">10.</span>Vlastní renderer</h2>
+
+                <p>Pokud výchozí zobrazení nestačí, připojte k sloupci vlastní callback:</p>
+
+<pre><code class="language-php">$list-&gt;addColumn('stav', 'text', 'Stav')
+    -&gt;setRenderer(function($row) {
+        $color = match($row['stav']) {
+            'novy' =&gt; 'primary',
+            'odeslano' =&gt; 'warning',
+            'dorucno' =&gt; 'success',
+            default =&gt; 'secondary',
+        };
+        return '&lt;span class="badge bg-' . $color . '"&gt;' . htmlspecialchars($row['stav_popis']) . '&lt;/span&gt;';
+    });</code></pre>
+
+                <div class="callout callout-warn">
+                    <strong>Pozor:</strong> Výstup rendereru jde do šablony bez escapování. Uvnitř callback musíte všechny hodnoty od uživatelů escapovat (<code>htmlspecialchars</code>). Nette Latte by to v šabloně udělala automaticky, tady je to vaše zodpovědnost.
+                </div>
+            </section>
+
+            <section id="group-actions">
+                <h2><span class="toc-number">11.</span>Hromadné akce</h2>
+
+                <p>Uživatel zaškrtne řádky, vybere akci z dropdownu a potvrdí. Akce se pošle přes AJAX POST s polem <code>ids</code>.</p>
+
+<pre><code class="language-php">// v createComponent
+$list-&gt;addSimpleAction('Aktivovat', $this-&gt;link('//aktivovatVybrane'));
+$list-&gt;addSimpleAction('Smazat', $this-&gt;link('//smazatVybrane'));
+
+// handler (renderAktivovatVybrane v presenteru)
+public function renderAktivovatVybrane(): void
+{
+    $request = $this-&gt;getHttpRequest();
+
+    // overeni CSRF tokenu hromadne akce - JS ho posila v POST poli `_sec`
+    // ('seznamProduktu' = nazev vasi datagrid komponenty z createComponent)
+    if (!$this['seznamProduktu']-&gt;verifyToken($request-&gt;getPost('_sec'))) {
+        $this-&gt;error('Neplatný CSRF token.', 403);
+    }
+
+    $ids = (array) $request-&gt;getPost('ids');
+
+    $this-&gt;database-&gt;table('produkty')
+        -&gt;where('id', $ids)
+        -&gt;update(['aktivni' =&gt; 1]);
+
+    $this-&gt;sendJson([
+        'hlaska' =&gt; count($ids) . ' záznamů aktivováno',
+        // nebo:
+        // 'presmerovani' =&gt; $this-&gt;link(':default'),
+    ]);
+}</code></pre>
+
+                <p>Odpověď z handleru má mít formát JSON:</p>
+                <ul>
+                    <li><code>hlaska</code> — zobrazí se v alertu</li>
+                    <li><code>presmerovani</code> — pokud je nastaveno, klient se přesměruje</li>
+                </ul>
+
+                <div class="callout callout-warn">
+                    <strong>CSRF:</strong> Datagrid od v1.8.0 generuje token a JS ho posílá s každou hromadnou akcí v POST poli <code>_sec</code>. Ochrana je ale aktivní jen tehdy, když ho v handleru ověříte přes <code>verifyToken()</code> (viz příklad výše). Bez ověření zůstává akce zranitelná vůči CSRF. Token se získá i ručně přes <code>$datagrid-&gt;getCsrfToken()</code>.
+                </div>
+            </section>
+
+            <section id="quick-filters">
+                <h2><span class="toc-number">12.</span>Quick filtry</h2>
+
+                <p>Přednastavená kombinace filtrů dostupná jedním klikem:</p>
+
+<pre><code class="language-php">$list-&gt;addQuickFilter(
+    'aktivni_tento_mesic',           // interní klíč (URL)
+    'Aktivní tento měsíc',           // popisek tlačítka
+    [
+        // [operator, hodnota]
+        'aktivni'    =&gt; ['same', '1'],
+        'vytvoreno'  =&gt; ['special_date', date('Y-m-01') . '||' . date('Y-m-t')],
+    ]
+);
+
+$list-&gt;addQuickFilter('neaktivni', 'Neaktivní', [
+    'aktivni' =&gt; ['same', '0'],
+]);</code></pre>
+
+                <p>V záhlaví se zobrazí řádek s tlačítky. Kliknutí otevře list s přednastavenými filtry.</p>
+            </section>
+
+            <section id="csv-export">
+                <h2><span class="toc-number">13.</span>CSV export</h2>
+
+<pre><code class="language-php">$list-&gt;csvExport(true);</code></pre>
+
+                <p>Zobrazí v patičce dvě tlačítka:</p>
+                <ul>
+                    <li><strong>Exportovat do CSV tuto stránku</strong> — aktuálně viditelná data.</li>
+                    <li><strong>Exportovat do CSV vše</strong> — všechny záznamy odpovídající aktivním filtrům (ignoruje stránkování).</li>
+                </ul>
+
+                <p>Export:</p>
+                <ul>
+                    <li>Formát CSV s <code>;</code> jako separátorem.</li>
+                    <li>UTF-8 s BOM (pro korektní načtení v Excelu).</li>
+                    <li>HTML tagy v rendererech jsou odstraněny přes <code>strip_tags</code>.</li>
+                    <li>Název souboru: <code>export_RRRR-MM-DD_HHMM.csv</code>.</li>
+                </ul>
+            </section>
+
+            <section id="multi-list">
+                <h2><span class="toc-number">14.</span>Více listů na jedné stránce</h2>
+                <span class="badge bg-success">v1.8.0</span>
+
+                <p>Od verze 1.8.0 jsou dva a více listů na jedné stránce <strong>plně nezávislé</strong>. Každý list má vlastní:</p>
+                <ul>
+                    <li>Stav řazení, stránkování, filtrů a quick-filtru (Nette persistent přes <code>saveState</code>).</li>
+                    <li>DOM identifikátory (<code>#digionczDatagrid-{name}</code>, <code>#selectAll-{name}</code>, …).</li>
+                    <li>jQuery handlery omezené na svoji DOM oblast.</li>
+                    <li>Session záznam pro počet na stránku.</li>
+                </ul>
+
+<pre><code class="language-php">// v presenteru
+protected function createComponentSeznamProduktu(): ListFactory
+{
+    $list = new ListFactory($this-&gt;database);
+    $list-&gt;setSql('SELECT id, nazev, cena FROM produkty');
+    $list-&gt;addColumn('id', 'float', 'ID');
+    $list-&gt;addColumn('nazev', 'text', 'Název');
+    $list-&gt;addColumn('cena', 'float', 'Cena');
+    return $list;
+}
+
+protected function createComponentSeznamObjednavek(): ListFactory
+{
+    $list = new ListFactory($this-&gt;database);
+    $list-&gt;setSql('SELECT id, datum, stav FROM objednavky');
+    $list-&gt;addColumn('id', 'float', 'ID');
+    $list-&gt;addColumn('datum', 'datetime', 'Datum', 'd.m.Y');
+    $list-&gt;addColumn('stav', 'text', 'Stav');
+    return $list;
+}</code></pre>
+
+<pre><code class="language-html">&lt;h2&gt;Produkty&lt;/h2&gt;
+{control seznamProduktu}
+
+&lt;h2&gt;Objednávky&lt;/h2&gt;
+{control seznamObjednavek}</code></pre>
+
+                <p>Filtr v jednom listu nenaruší druhý. Stránkování v jednom listu zachová filtry druhého (díky <code>saveState</code>).</p>
+            </section>
+
+            <section id="datove-zdroje">
+                <h2><span class="toc-number">15.</span>Datové zdroje</h2>
+
+                <h3>Nette Database (výchozí)</h3>
+<pre><code class="language-php">$list = new ListFactory($this-&gt;database); // Nette\Database\Explorer</code></pre>
+
+                <h3>Doctrine DBAL</h3>
+<pre><code class="language-php">$list = new ListFactory($doctrineEntityManager);
+$list-&gt;setDataSourceType('doctrine');</code></pre>
+
+                <p>Vnitřně se volá <code>$em-&gt;getConnection()-&gt;executeQuery(...)-&gt;fetchAllAssociative()</code>.</p>
+
+                <h3>Vzdálené API</h3>
+<pre><code class="language-php">$list = new ListFactory(null);
+$list-&gt;setDataSourceType('api');
+$list-&gt;setApiParams(
+    'https://vzdaleny-server.cz/datagrid-endpoint',
+    'sdilene-tajne-heslo',
+    true,  // overit SSL certifikat (vychozi true)
+    120    // timeout v sekundach (vychozi 120)
+);</code></pre>
+
+                <p>API endpoint dostane POST request s JSON tělem obsahujícím <code>query</code>, <code>query_params</code>, <code>format</code> (<code>fetch_all</code>, <code>fetch_field</code>, <code>fetch_assoc</code>, …) a <code>hash</code>. Musí vrátit JSON s klíčem <code>data</code>. Spojení vynucuje minimálně TLS 1.2.</p>
+            </section>
+
+            <section id="bezpecnost">
+                <h2><span class="toc-number">16.</span>Bezpečnost</h2>
+
+                <h4>Co knihovna chrání (v1.8.0)</h4>
+                <ul>
+                    <li><strong>SQL injection v <code>ORDER BY</code></strong> — whitelist sloupců a směru.</li>
+                    <li><strong>SQL injection v operátoru filtru</strong> — whitelist povolených kódů operátorů.</li>
+                    <li><strong>SQL injection v sloupci filtru</strong> — whitelist proti registrovaným sloupcům.</li>
+                    <li><strong>SQL injection v hodnotách filtrů</strong> — prepared statements (<code>?</code> + bind parametry přes <code>query()</code>).</li>
+                    <li><strong>XSS v buňkách</strong> — Latte auto-escape při klasickém výpisu.</li>
+                    <li><strong>CSRF u hromadných akcí</strong> — token v session, posílaný v POST poli <code>_sec</code>; ověření přes <code>verifyToken()</code> (vyžaduje zavolání v handleru, viz níže).</li>
+                    <li><strong>CSV formula injection</strong> — buňky začínající <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code> se v exportu předznačí apostrofem.</li>
+                </ul>
+
+                <h4>Co je zodpovědnost vývojáře</h4>
+                <ul>
+                    <li><strong>Ověření CSRF tokenu</strong> — datagrid token vygeneruje a JS ho odešle, ale v handleru hromadné akce ho <strong>musíte ověřit</strong> přes <code>$datagrid-&gt;verifyToken($request-&gt;getPost('_sec'))</code>. Bez toho ochrana není aktivní. (<code>handleExport</code> je GET a needělá změny stavu, token nepotřebuje.)</li>
+                    <li><strong><code>setCustomHtml</code></strong> — vkládá HTML bez escapování, nepoužívat s uživatelským vstupem.</li>
+                    <li><strong><code>setRenderer</code></strong> — výstup callbacku jde bez escapování, uvnitř musíte volat <code>htmlspecialchars</code>.</li>
+                    <li><strong><code>disableEscaping()</code></strong> — vypne escape, používat jen s důvěryhodným obsahem.</li>
+                    <li><strong><code>onclick</code> parametr <code>addButton</code></strong> — jde bez escapování do JS kontextu.</li>
+                    <li><strong>API režim</strong> — pokud máte <code>$check_certificate = false</code>, spojení je náchylné k MitM útoku. Používejte jen v testu.</li>
+                </ul>
+            </section>
+
+            <section id="priklad">
+                <h2><span class="toc-number">17.</span>Kompletní příklad</h2>
+
+                <p>Reálný příklad — správa objednávek s filtrováním, quick-filtrem, hromadnými akcemi, vlastním rendererem a podmíněným obarvením řádků.</p>
+
+<pre><code class="language-php">&lt;?php
+namespace App\AdminModule\Presenters;
+
+use Digioncz\Datagrid\ListFactory;
+use Nette\Application\UI\Presenter;
+use Nette\Database\Explorer;
+
+class ObjednavkyPresenter extends Presenter
+{
+    public function __construct(
+        private Explorer $database
+    ) {
+        parent::__construct();
+    }
+
+    protected function createComponentSeznamObjednavek(): ListFactory
+    {
+        $list = new ListFactory($this-&gt;database);
+
+        $list-&gt;setSql('
+            SELECT
+                o.id,
+                o.cislo,
+                u.jmeno AS zakaznik,
+                o.castka,
+                o.stav,
+                o.datum_vytvoreni,
+                o.datum_odeslani
+            FROM objednavky o
+            LEFT JOIN uzivatele u ON u.id = o.id_uzivatele
+            WHERE o.smazano = 0
+        ');
+
+        // sloupce
+        $list-&gt;addColumn('id', 'float', 'ID')-&gt;setWidth(5);
+        $list-&gt;addColumn('cislo', 'text', 'Č. objednávky')-&gt;setWidth(12);
+        $list-&gt;addColumn('zakaznik', 'text', 'Zákazník')-&gt;setWidth(25);
+
+        $list-&gt;addColumn('castka', 'float', 'Částka')-&gt;setWidth(10)
+            -&gt;setRenderer(function($row) {
+                return number_format($row['castka'], 2, ',', ' ') . ' Kč';
+            });
+
+        $list-&gt;addColumn('stav', 'text', 'Stav')-&gt;setWidth(12)
+            -&gt;setFilterData([
+                'novy' =&gt; 'Nová',
+                'zaplaceno' =&gt; 'Zaplacená',
+                'odeslano' =&gt; 'Odeslaná',
+                'zruseno' =&gt; 'Zrušená',
+            ])
+            -&gt;setRenderer(function($row) {
+                $map = ['novy' =&gt; 'primary', 'zaplaceno' =&gt; 'info',
+                        'odeslano' =&gt; 'success', 'zruseno' =&gt; 'secondary'];
+                $barva = $map[$row['stav']] ?? 'light';
+                return '&lt;span class="badge bg-' . $barva . '"&gt;'
+                    . htmlspecialchars($row['stav']) . '&lt;/span&gt;';
+            });
+
+        $list-&gt;addColumn('datum_vytvoreni', 'datetime', 'Vytvořeno', 'd.m.Y H:i');
+
+        // technicke razeni podle sloupce, ktery neni v addColumn (v1.8.0)
+        $list-&gt;addSortableColumn('o.datum_odeslani');
+
+        // rozsireny vyhledavaci rezim
+        $list-&gt;showToolbarSearch(true);
+        $list-&gt;setDefaultSort('id DESC');
+
+        // stylovani radku
+        $list-&gt;setRowClass(function($row) {
+            return $row['stav'] === 'zruseno' ? 'table-secondary text-muted' : '';
+        });
+
+        // quick filtry
+        $list-&gt;addQuickFilter('dnes', 'Dnes vytvořené', [
+            'datum_vytvoreni' =&gt; ['special_date', date('Y-m-d') . '||' . date('Y-m-d')],
+        ]);
+        $list-&gt;addQuickFilter('k_odeslani', 'K odeslání', [
+            'stav' =&gt; ['same', 'zaplaceno'],
+        ]);
+
+        // tlacitka
+        $list-&gt;addButton('Detail', 'detail', 'btn btn-sm btn-primary');
+        $list-&gt;addButton('Faktura', 'faktura', 'btn btn-sm btn-outline-secondary',
+            ['onclick' =&gt; "return confirm('Vygenerovat fakturu?')"]);
+
+        // hromadne akce
+        $list-&gt;addSimpleAction('Označit jako odeslané', $this-&gt;link('//oznacitOdeslane'));
+        $list-&gt;addSimpleAction('Zrušit vybrané', $this-&gt;link('//zrusitVybrane'));
+
+        // moznosti na stranku
+        $list-&gt;setRowsPerPage([20, 50, 100, 500, 'all'], 50);
+
+        // export
+        $list-&gt;csvExport(true);
+
+        return $list;
+    }
+
+    public function renderOznacitOdeslane(): void
+    {
+        $ids = $_POST['ids'] ?? [];
+        $this-&gt;database-&gt;table('objednavky')
+            -&gt;where('id', $ids)
+            -&gt;update(['stav' =&gt; 'odeslano', 'datum_odeslani' =&gt; new \DateTime()]);
+
+        $this-&gt;sendJson(['hlaska' =&gt; count($ids) . ' objednávek označeno jako odeslaných']);
+    }
+}</code></pre>
+            </section>
+
+            <section id="interne">
+                <h2><span class="toc-number">18.</span>Jak to funguje uvnitř</h2>
+
+                <h4>Životní cyklus</h4>
+                <ol>
+                    <li><code>__construct</code> — uloží databázový objekt, inicializuje pole sloupců, tlačítek a akcí.</li>
+                    <li><code>attached</code> — Nette lifecycle, komponenta se připojí k prezentéru.</li>
+                    <li>Vývojář volá <code>setSql</code>, <code>addColumn</code>, <code>addButton</code>, … — konfigurační fáze.</li>
+                    <li><code>render</code> (nebo <code>handleExport</code>) — spustí <code>prepare()</code>, naplní template proměnné, vykreslí šablonu.</li>
+                </ol>
+
+                <h4>Metoda <code>prepare()</code> (zjednodušeně)</h4>
+                <ol>
+                    <li>Zkontroluje quick filter z URL, naplní <code>internalParameters</code>.</li>
+                    <li>Validuje součet šířek sloupců (≤ 100 %).</li>
+                    <li>Rozparsuje SQL přes <code>PHPSQLParser</code> — extrahuje aliasy a tabulky.</li>
+                    <li>Sjednotí parametry (<code>internalParameters</code> + <code>getParameters()</code>) — scoped na tuto komponentu.</li>
+                    <li>Projde filtry z URL (<code>s[]</code>, <code>stype[]</code>), validuje whitelist operátorů a sloupců, přidá WHERE klauzule a placeholdery.</li>
+                    <li>Přidá <code>GROUP BY</code>, pokud je nastaveno.</li>
+                    <li>Spočítá celkový počet záznamů přes <strong>subquery COUNT</strong>: <code>SELECT COUNT(*) FROM ($sql) AS _count_table</code>.</li>
+                    <li>Nastaví paginátor, spočítá kroky stránkování.</li>
+                    <li>Validuje <code>sort</code> (whitelist sloupců) a <code>sort_w</code> (whitelist směru), přidá <code>ORDER BY</code>.</li>
+                    <li>Přidá <code>LIMIT</code> a <code>OFFSET</code>.</li>
+                    <li>Spustí dotaz, uloží řádky do template.</li>
+                </ol>
+
+                <h4>URL parametry</h4>
+                <p>Všechny parametry jsou scoped na komponentu přes Nette prefix <code>{componentName}-</code>:</p>
+                <ul>
+                    <li><code>page</code> — číslo stránky</li>
+                    <li><code>sort</code> — klíč sloupce pro řazení</li>
+                    <li><code>sort_w</code> — směr (<code>ASC</code> / <code>DESC</code>)</li>
+                    <li><code>s[col]</code> — hodnota filtru pro sloupec <code>col</code></li>
+                    <li><code>stype[col]</code> — operátor filtru pro sloupec <code>col</code></li>
+                    <li><code>quick-filter</code> — aktivní rychlý filtr</li>
+                    <li><code>per_page</code>, <code>pocet_na_stranku_potvrdit</code> — submit formuláře pro volbu počtu na stránku</li>
+                </ul>
+
+                <h4>State preservation (<code>saveState</code>)</h4>
+                <p>Při generování URL Nette volá <code>saveState()</code> na každé komponentě v page tree. Náš override vloží do URL aktivní state (<code>sort</code>, <code>sort_w</code>, <code>page</code>, <code>s</code>, <code>stype</code>, <code>quick-filter</code>) pro <em>tuto</em> komponentu. Link z jednoho listu tak automaticky zachová state druhého listu.</p>
+
+                <h4>Session klíč</h4>
+                <p>Nastavený počet řádků na stránku se ukládá do Nette session sekce <code>Digioncz.Datagrid</code> (sdílené i s CSRF tokenem) pod klíčem <code>{presenter}:{componentName}</code>. Každý list má tedy vlastní uloženou preferenci, která přežívá přes URL bez parametrů.</p>
+
+                <h4>Export</h4>
+                <p>Metoda <code>handleExport</code> zavolá <code>prepare()</code> a vyrendruje <code>export.latte</code> (který vnitřně includuje <code>list.latte</code>) do output bufferu, jenž se zahodí — šablona přitom přes <code>addExportCell()</code> nasbírá hodnoty buněk do interní vlastnosti <code>$exportData</code>. Poté odešle <code>CallbackResponse</code>, které vypíše CSV přes <code>fputcsv</code> na <code>php://output</code> (buňky začínající <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code> se předznačí apostrofem proti formula injection).</p>
+            </section>
+
+            <section id="changelog">
+                <h2><span class="toc-number">19.</span>Changelog</h2>
+
+                <h4>1.8.0 <small class="text-muted">(duben 2026)</small></h4>
+                <ul>
+                    <li><strong>Bezpečnost:</strong> whitelist <code>sort</code>, <code>sort_w</code>, operátorů filtrů a sloupců filtrů — uzavírá SQL injection v ORDER BY a filtrech.</li>
+                    <li><strong>Multi-list:</strong> scoped DOM id, jQuery handlery, prefixované form inputy, <code>saveState()</code> override, scoped quick-filter.</li>
+                    <li><strong>Nová API:</strong> <code>addSortableColumn()</code> pro řazení podle sloupců mimo <code>addColumn</code>.</li>
+                    <li><strong>COUNT:</strong> přepis na subquery, spolehlivé s JOIN/GROUP BY/aliasy.</li>
+                    <li><strong>Export:</strong> <code>CallbackResponse</code> místo <code>exit</code>/<code>die</code>.</li>
+                    <li><strong>UI:</strong> klikací šipka řazení, oprava colspanu, oprava překlepu "zakšrtnutné".</li>
+                </ul>
+
+                <h4>1.7.x</h4>
+                <ul>
+                    <li>Kompatibilita s novou verzí Latte (odstraněna PHP makra).</li>
+                    <li>Hotfix datumů.</li>
+                    <li>Filtr prázdné / vyplněné, lepší práce s datumem, API datasource.</li>
+                </ul>
+            </section>
+
+        </main>
+    </div>
 </div>
-</div>
+
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
 </body>
 </html>

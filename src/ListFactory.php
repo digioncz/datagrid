@@ -6,76 +6,105 @@ use Nette\Database\SqlLiteral;
 class ListFactory extends Control
 {
 
-    private $debug = false;
+    private bool $debug = false;
 
-    public $list;
-    public $per_page_options = [10, 100, 1000, 'all'];
-    public $per_page = 10;
+    // nazev Nette session sekce - sdileny pro perzistenci poctu na stranku i pro CSRF token
+    private const SESSION_SECTION = 'Digioncz.Datagrid';
 
-    public $quickFilters = [];
+    public array $list = [];
+    public array $per_page_options = [10, 100, 1000, 'all'];
+    public int|string $per_page = 10;
 
-    public $rowClass;
-    public $filter = []; // pokud jsou nejake filtry aktivni
+    public array $quickFilters = [];
 
-    public $toolbarSearch = false;
-    public $toolbarSearchAdvanced = false;
-    public $simpleSearch = false;
-    public $includeJqueryUi = false;
-    public $groupBy = false;
-    public $csvExport = false;
+    /** @var callable|null */
+    public $rowClass = null;
+    public array $filter = []; // pokud jsou nejake filtry aktivni
 
-    public $sql_item_count = null;
-    public $customHtml = '';
+    public bool $toolbarSearch = false;
+    public bool $toolbarSearchAdvanced = false;
+    public bool $includeJqueryUi = false;
+    public string|false $groupBy = false;
+    public bool $csvExport = false;
 
-    public $hidableColumns = false;
+    // pokud je nastaveno (setSqlItemCount), pouzije se misto automatickeho COUNT dotazu
+    public ?int $sql_item_count = null;
+    public string $customHtml = '';
 
-    public $defaultHideSearch = false;
+    // data nasbirana pro CSV export (plni se v sablone misto driveho zapisu do $_POST)
+    private array $exportData = [];
 
-    public $compactMode = false;
+    public bool $hidableColumns = false;
 
-    /** @var \Nette\Database\Context */
+    public bool $defaultHideSearch = false;
+
+    public bool $compactMode = false;
+
+    /** @var \Nette\Database\Explorer|mixed */
     public $database;
 
-    public $sessionsSection;
+    private array $internalParameters = [];
+    private array $apiParams = [];
 
-    private $internalParameters = [];
-    private $apiParams = [];
+    private string $dataSourceType = 'nette_database';
 
-    private $dataSourceType = 'nette_database';
+    private bool $prepared = false;
+
+    // whitelist sloupcu, podle kterych lze radit i kdyz nejsou pridany pres addColumn (musi vsak byt v SQL)
+    private array $allowedExtraSortColumns = [];
+
+    // povolene operatory filtru - whitelist proti injection pres $_GET['stype']
+    private static array $allowedFilterOperators = [
+        'same', 'not_same',
+        'like', 'not_like',
+        'is_empty', 'is_not_empty',
+        'is_null', 'is_not_null',
+        'smaller', 'smaller_equal',
+        'bigger', 'bigger_equal',
+        'special_date',
+    ];
 
     public function __construct($database) {
 
         $this->database = $database;
 
-        $this->monitor('Nette\Application\UI\Presenter');
-
         $this->list["columns"] = [];
         $this->list["buttons"] = [];
         $this->list["group_actions"] = [];
 
-        // todo vymyslet lepsi zpusob ale autorizovat se proti ostatnim skirptum apod?
-        $_SERVER["DIGIONLIST"] = true;
-
     }
 
-    protected function attached($obj) : void
+    // zachovani stavu komponenty pri generovani URL - ruzne listy na strance si nepropadaji stavem
+    // explicitni link args (napr. n:href="this, 'page' => 2") prepise hodnoty z tohoto pole
+    public function saveState(array &$params): void
     {
-        parent::attached($obj);
-        $this->list['obj'] = $obj;
+        parent::saveState($params);
+
+        $stateKeys = ['sort', 'sort_w', 'page', 's', 'stype', 'quick-filter'];
+        foreach ($stateKeys as $key) {
+            $value = $this->getParameter($key);
+            if ($value !== null && $value !== '' && $value !== []) {
+                $params[$key] = $value;
+            }
+        }
     }
 
-    public function handleExport($data) {
+    public function handleExport($data): void {
 
         // parametr data se vyuziva na porovnani
         if($data == 'all') {
             $this->list['export_all'] = $data;
         }
 
-        $this->prepare('export');
+        $this->prepare();
 
         $this->template->export = true;
 
+        // render naplni $this->exportData (viz list.latte, addExportCell); vystup templatu zahazujeme
+        $this->exportData = [];
+        ob_start();
         $this->template->render(__DIR__ . '/export.latte');
+        ob_end_clean();
 
 
         $head = [];
@@ -83,18 +112,45 @@ class ListFactory extends Control
             $head[] = $col->name;
         }
 
-        // debug
-        /*
-        dump("csv hlavicka:");
-        dump($head);
-        dump($this->list["columns"]);
-        dump("csv data:");
-        dump($_POST["export"]);
-        */
+        $exportData = $this->exportData;
 
-        $this->export($head, $_POST["export"]);
+        $this->getPresenter()->sendResponse(new \Nette\Application\Responses\CallbackResponse(
+            function ($httpRequest, $httpResponse) use ($head, $exportData) {
 
-        exit;
+                $nazev = 'export_'.date('Y-m-d_Hi').'.csv';
+
+                $httpResponse->setHeader('Pragma', 'public');
+                $httpResponse->setHeader('Expires', '0');
+                $httpResponse->setHeader('Cache-Control', 'must-revalidate, post-check=0, pre-check=0');
+                $httpResponse->setHeader('Content-Description', 'File Transfer');
+                $httpResponse->setHeader('Content-Type', 'text/csv; charset=UTF-8');
+                $httpResponse->setHeader('Content-Disposition', 'attachment; filename="'.$nazev.'"');
+                $httpResponse->setHeader('Content-Transfer-Encoding', 'binary');
+
+                $fp = fopen('php://output', 'w');
+
+                // BOM kvuli korektnimu UTF-8 v Excelu
+                fwrite($fp, chr(0xEF).chr(0xBB).chr(0xBF));
+
+                fputcsv($fp, $head, ';');
+
+                foreach($exportData as $val) {
+                    $radek = [];
+                    foreach($val as $v) {
+                        $bunka = trim(strip_tags((string)$v));
+                        // ochrana proti formula/CSV injection - bunky zacinajici =,+,-,@ (a nejsou cislo) predznacit apostrofem,
+                        // aby je Excel/Sheets nebraly jako vzorec; cisla (vc. zapornych) nechat beze zmeny
+                        if ($bunka !== '' && in_array($bunka[0], ['=', '+', '-', '@'], true) && !is_numeric($bunka)) {
+                            $bunka = "'" . $bunka;
+                        }
+                        $radek[] = $bunka;
+                    }
+                    fputcsv($fp, $radek, ';');
+                }
+
+                fclose($fp);
+            }
+        ));
 
     }
 
@@ -102,14 +158,18 @@ class ListFactory extends Control
         $this->customHtml = $html;
     }
 
+    // OMEZENI: filtr "je rovno / obsahuje" s hodnotou is_null/is_not_null vytvori Nette\Database\SqlLiteral
+    // v sql_params. To umi inline rozbalit pouze 'nette_database'. Pro 'doctrine' a 'api' tento konkretni
+    // pripad nefunguje (Doctrine binduje ? jako hodnotu, API serializuje params do JSON) - pouzij radne sloupce/filtry.
     public function setDataSourceType($type) {
         $this->dataSourceType = $type;
     }
 
-    public function setApiParams($url, $hash, $check_certificate = true) {
+    public function setApiParams($url, $hash, $check_certificate = true, int $timeout = 120): void {
             $this->apiParams["api_url"] = $url;
             $this->apiParams["api_hash"] = $hash;
             $this->apiParams["api_check_certificate"] = $check_certificate;
+            $this->apiParams["api_timeout"] = $timeout;
     }
 
     public function setHidableColumnsStatus($status) {
@@ -168,19 +228,29 @@ class ListFactory extends Control
     }
 
     // return instance of Column
-    public function addColumn($col, $type, $name, $format = null) {
+    public function addColumn($col, $type, $name, $format = null): Column {
 
-        $column = new Column($this->database, $type, $col, $name, $format);
+        $column = new Column($type, $col, $name, $format);
         $this->list["columns"][$col] = $column;
 
         return $column;
 
     }
 
-    // spoleha na to, ze je k dispozici id
-    public function addButton($name, $link, $css_class = '', $params = []) {
+    // povolit razeni podle sloupce, ktery neni v addColumn (napr. skryty sloupec, alias v SELECT, atd.)
+    // sloupec musi realne existovat v SQL, jinak dotaz selze
+    public function addSortableColumn($col) {
 
-        $button = new Button($this->database, $name, $link, $css_class, $params);
+        $this->allowedExtraSortColumns[$col] = true;
+
+        return $this;
+
+    }
+
+    // spoleha na to, ze je k dispozici id
+    public function addButton($name, $link, $css_class = '', $params = []): Button {
+
+        $button = new Button($name, $link, $css_class, $params);
         $this->list["buttons"][] = $button;
 
         return $button;
@@ -193,14 +263,15 @@ class ListFactory extends Control
     }
 
 
-    public function setSqlItemCount($cnt) {
-        //$this->vyvolatChybu("setSqlItemCount bylo zruseno -> nepouzivat");
+    // rucne dodany pocet zaznamu - pokud je nastaven, prepare() neprovadi automaticky COUNT dotaz
+    // (pozor: u groupBy musi hodnota odpovidat poctu skupin)
+    public function setSqlItemCount(?int $cnt): void {
         $this->sql_item_count = $cnt;
     }
 
     public function setSql($sql, $params = []) {
 
-        if(is_int(strpos($sql, "*"))) {
+        if(strpos($sql, "*") !== false) {
 
             // pokud obsahuje zastupny znak, tak pro nase dalsi fungovani ty sloupce potrebujeme exaktne -> doplnit do sql
             $parser = new \PHPSQLParser\PHPSQLParser();
@@ -209,8 +280,8 @@ class ListFactory extends Control
             // jsou dve moznosti - je to z hlavni tabulky a nebo to je z jine tabulky
             foreach($parsed["SELECT"] as $col) {
 
-                if(is_int(strpos($col["base_expr"], "*"))) {
-                    if(is_int(strpos($col["base_expr"], "."))) {
+                if(strpos($col["base_expr"], "*") !== false) {
+                    if(strpos($col["base_expr"], ".") !== false) {
                         $info_tabulka = explode(".", $col["base_expr"]);
                         $tabulka =  $info_tabulka[0];
                     } else {
@@ -221,7 +292,6 @@ class ListFactory extends Control
                         $sloupce = $this->database->query('SHOW COLUMNS FROM ' . $tabulka)->fetchAssoc('Field');
                     } elseif($this->dataSourceType == 'doctrine') {
                         $sloupce_sql = $this->database->getConnection()->executeQuery('SHOW COLUMNS FROM ' . $tabulka)->fetchAllAssociative();
-                        \Tracy\Debugger::barDump($sloupce_sql);
                         $sloupce = [];
                         foreach($sloupce_sql as $s) {
                             $sloupce[$s['Field']] = $s;
@@ -234,8 +304,6 @@ class ListFactory extends Control
                         $sloupce = $response["data"];
 
                     }
-
-                    \Tracy\Debugger::barDump($sloupce);
 
                     $sestavit = [];
                     foreach($sloupce as $sloupec => $dalsi_data) {
@@ -252,22 +320,22 @@ class ListFactory extends Control
 
 
             // overit, jestli jsou vsechny * pryc -> jestli ne, tak hodit chybu se kterou se nepocitalo
-            if(is_int(strpos($sql, "*"))) {
+            if(strpos($sql, "*") !== false) {
                 $this->vyvolatChybu("V SQL je uveden zastupny zank '*', ale parser si neporadil s jeho zpracovanim");
             }
 
         }
 
         // provest kontroly, zda neobsahuje razeni, limit apod.
-        if(is_int(strpos($sql, "ORDER BY"))) {
+        if(strpos($sql, "ORDER BY") !== false) {
             $this->vyvolatChybu("V SQL nemuze byt ORDER BY cast - list ji provadi automaticky dle nastaveni");
         }
 
-        if(is_int(strpos($sql, "LIMIT"))) {
+        if(strpos($sql, "LIMIT") !== false) {
             $this->vyvolatChybu("V SQL nemuze byt LIMIT cast - list ji provadi automaticky dle nastaveni");
         }
 
-        if(is_int(strpos($sql, "OFFSET"))) {
+        if(strpos($sql, "OFFSET") !== false) {
             $this->vyvolatChybu("V SQL nemuze byt OFFSET cast - list ji provadi automaticky dle nastaveni");
         }
 
@@ -282,11 +350,15 @@ class ListFactory extends Control
 
         $curl = curl_init();
         curl_setopt($curl, CURLOPT_URL, $this->apiParams["api_url"]);
-        curl_setopt($curl, CURLOPT_SSLVERSION, 4);
+        // vynutit minimalne TLS 1.2 (drive bylo natvrdo CURLOPT_SSLVERSION = 4, coz je zastarale TLS 1.0)
+        curl_setopt($curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
 
-        curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
-        curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
-        curl_setopt($curl, CURLOPT_TIMEOUT, 1800);
+        // overeni certifikatu dle setApiParams() - vychozi je true (zapnuto)
+        $overitCert = !isset($this->apiParams["api_check_certificate"]) || $this->apiParams["api_check_certificate"];
+        curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, $overitCert ? 2 : 0);
+        curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, $overitCert);
+        // timeout dle setApiParams() - vychozi 120 s (drive bylo natvrdo 1800 s = 30 min)
+        curl_setopt($curl, CURLOPT_TIMEOUT, $this->apiParams["api_timeout"] ?? 120);
 
         curl_setopt($curl, CURLOPT_HTTPHEADER, array('Content-Type: application/json'));
 
@@ -321,7 +393,11 @@ class ListFactory extends Control
         $vyraz = explode(" ", $sort_query);
 
         if(isset($vyraz[1])) {
-            $way = $vyraz[1];
+            $way = strtoupper($vyraz[1]);
+        }
+
+        if(!in_array($way, ['ASC', 'DESC'], true)) {
+            $way = 'ASC';
         }
 
         $this->list["sql_sort"] = $vyraz[0];
@@ -347,17 +423,19 @@ class ListFactory extends Control
 
     private function overitRychlyFiltr() {
 
-        if(isset($_GET["quick-filter"])) {
+        // scoped parametr komponenty - kazdy list ma sveho quick-filtra nezavisle
+        $quickFilter = $this->getParameter('quick-filter');
 
-            if(!isset($this->quickFilters[$_GET["quick-filter"]])) {
-                dump("filtr ".$_GET["quick-filter"]." není definován");
+        if($quickFilter !== null) {
+
+            if(!isset($this->quickFilters[$quickFilter])) {
+                $this->vyvolatChybu("Rychlý filtr '".$quickFilter."' není definován");
             }
 
             // nacist si, jaky je to filtr
-            $filtry = $this->quickFilters[$_GET["quick-filter"]];
+            $filtry = $this->quickFilters[$quickFilter];
 
             // vlozi se do parametru ktere se spojuji s get parametry -> neni tak potreba delat reload
-            dump($filtry[2]);
             foreach($filtry[2] as $klic => $parametry) {
 
                 $this->internalParameters["stype"][$klic] = $parametry[0];
@@ -376,14 +454,17 @@ class ListFactory extends Control
 
     public function render(): void
     {
-        $this->prepare();
+        if(!$this->prepared) {
+            $this->prepare();
+            $this->prepared = true;
+        }
 
         // klasicke vykresleni
         $this->template->render(__DIR__ . '/list.latte');
 
     }
 
-    private function prepare($method = 'render')
+    private function prepare(): void
     {
 
         // reset pro vice listu / chyba
@@ -412,6 +493,9 @@ class ListFactory extends Control
 
         $this->template->customHtml = $this->customHtml;
 
+        // CSRF token pro hromadne akce (AJAX $.post v list.latte)
+        $this->template->csrfToken = $this->getCsrfToken();
+
 
         $this->template->quickFilters = $this->quickFilters;
 
@@ -428,9 +512,6 @@ class ListFactory extends Control
         // zavislost uvedena v composer json DigionListu
         $parser = new \PHPSQLParser\PHPSQLParser();
         $parsed = $parser->parse($sql);
-
-        \Tracy\Debugger::$maxDepth = 8;
-        //dump($parsed);
 
         $alias = [];
         foreach($parsed["SELECT"] as $col) {
@@ -457,8 +538,8 @@ class ListFactory extends Control
 
         }
 
-          // musi se spojit parametry samotneho Listu + ty co jdou z presenteru
-        $parameters = array_merge($this->internalParameters, $this->getPresenter()->getParameters(), $this->getParameters());
+        // pouze scoped parametry teto komponenty - zaruci nezavislost vice listu na jedne strance
+        $parameters = array_merge($this->internalParameters, $this->getParameters());
 
 
         // odstranit veci, ktere si posila Nette protoze by mohlo dojit k zmateni
@@ -468,19 +549,21 @@ class ListFactory extends Control
 
         $this->template->parameters = $parameters;
 
+        // parametry OSTATNICH listu / aplikace na strance - GET submit tohoto formulare by je jinak
+        // smazal z URL (HTML GET nahrazuje cely query string poli formulare) a sourozenci by se resetovali
+        $this->template->foreignParams = $this->collectForeignParams();
+
         $this->template->buttons = $this->list["buttons"];
         $this->template->group_actions = $this->list["group_actions"];
 
         $this->template->compactMode = $this->compactMode;
 
 
-        // filtrovani
+        // filtrovani - pouzivame stejny scoped set parametru
         $filtrovani_pole = [];
 
-        $parametry = array_merge($this->internalParameters, $this->getPresenter()->getParameters(), $this->getParameters()); // maji prednost parametry z komponenty
 
-
-        if(isset($parametry['stype'])) {
+        if(isset($parameters['stype'])) {
 
             // pripravim si vsechny sloupce, ktere tam jsou pod jejich posledni index
 
@@ -490,7 +573,7 @@ class ListFactory extends Control
                 if(is_array($sloupec['alias'])) { continue; } // ty jsou samostatne
 
                 // pokud obsahuje tecku, databazi vime
-                if(is_int(strpos($sloupec['base_expr'], "."))) {
+                if(strpos($sloupec['base_expr'], ".") !== false) {
                     $nazev = explode(".", $sloupec['base_expr']);
 
                     $sloupce_simple[$nazev[1]] = $nazev[0];
@@ -507,15 +590,29 @@ class ListFactory extends Control
 
             // projit sloupce, jestli maji mit neco vyplneno
             $filtrovani_pole = [];
-            foreach($parametry["s"] as $key => $val) {
+            foreach($parameters["s"] as $key => $val) {
 
-                $type = $parametry["stype"][$key];
+                // whitelist sloupcu - filtrovat lze jen podle definovanych sloupcu
+                if(!array_key_exists($key, $this->list["columns"])) {
+                    continue;
+                }
+
+                if(!isset($parameters["stype"][$key])) {
+                    continue;
+                }
+
+                $type = $parameters["stype"][$key];
+
+                // whitelist operatoru - ochrana proti injection pres $_GET['stype']
+                if(!in_array($type, self::$allowedFilterOperators, true)) {
+                    continue;
+                }
 
                 if($val === "" && !in_array($type, ["is_empty", "is_not_empty"])) { continue; }
-                
-                $val = trim($val);
 
-                $filtrovani_pole[$key] = [$key, $parametry["stype"][$key], $val];
+                $val = trim((string)$val);
+
+                $filtrovani_pole[$key] = [$key, $type, $val];
 
 
             }
@@ -528,7 +625,7 @@ class ListFactory extends Control
             $where_obsahovalo = false;
             if(count($filtrovani_pole) > 0) {
 
-                if(is_int(strpos($sql, "WHERE"))) {
+                if(strpos($sql, "WHERE") !== false) {
                     $where_obsahovalo = true;
                 } else {
                     $sql = $sql." WHERE ";
@@ -602,7 +699,7 @@ class ListFactory extends Control
                 }
 
                 if($filtr[1] == "is_not_empty") {
-                    $vlastni_zapis_txt = "(".$sloupec_original." IS NOT NULL OR ".$sloupec_original." != '')";
+                    $vlastni_zapis_txt = "(".$sloupec_original." IS NOT NULL AND ".$sloupec_original." != '')";
                     $vlastni_zapis = true;
                 }
 
@@ -723,71 +820,76 @@ class ListFactory extends Control
 
         $paginator = new \Nette\Utils\Paginator;
 
-
-        // novy pristup - sql vezmu puvodni, vcetne parametru a zmenim jen tu cast selectu
-        $sql_part = explode("FROM", $sql);
-
-        // v sql_part 1 je tabulka, pripadne joiny, pripadne where
-        $sql_strankovani = "SELECT COUNT(".$parsed["FROM"][0]["table"].".id) FROM ".$sql_part[1];
-
-        // pokud je group by, predelame sql na distnict pro rychlejsi a stejny prubeh
+        // GROUP BY pridame pred vypoctem poctu, aby strankovani odpovidalo realnemu poctu radku
         if($this->groupBy) {
-            $sql_strankovani = "SELECT COUNT(DISTINCT(".$this->groupBy.")) FROM ".$sql_part[1];
+            $sql .= ' GROUP BY ' . $this->groupBy;
         }
 
-        \Tracy\Debugger::log($sql_strankovani);
-        \Tracy\Debugger::log($this->list["sql_params"]);
+        // pocet zaznamu pro strankovani - bud rucne dodany pres setSqlItemCount, nebo spocitany dotazem
+        if($this->sql_item_count !== null) {
+            // vyvojar dodal pocet sam -> setrime jeden COUNT dotaz
+            $pocet = $this->sql_item_count;
+        } else {
+            // COUNT pres subquery - robustni vuci JOINum (vc. duplicitnich nazvu sloupcu), GROUP BY, aliasum i slozitym WHERE
+            $sql_strankovani = $this->sestavitCountDotaz($sql);
 
-        if($this->dataSourceType == 'nette_database') {
-            $pocet = $this->database->queryArgs($sql_strankovani, $this->list["sql_params"])->fetchField();
-        } elseif($this->dataSourceType == 'doctrine') {  
-            $pocet = $this->database->getConnection()->executeQuery($sql_strankovani, $this->list["sql_params"])->fetchOne();
-        } elseif($this->dataSourceType == 'api') {
-
-            $response = $this->zavolatUrl(['query' => $sql_strankovani, 'query_params' => $this->list["sql_params"], 'format' => 'fetch_field']);
-
-            $pocet = $response["data"];
-
+            if($this->dataSourceType == 'nette_database') {
+                $pocet = $this->database->query($sql_strankovani, ...$this->list["sql_params"])->fetchField();
+            } elseif($this->dataSourceType == 'doctrine') {
+                $pocet = $this->database->getConnection()->executeQuery($sql_strankovani, $this->list["sql_params"])->fetchOne();
+            } elseif($this->dataSourceType == 'api') {
+                $response = $this->zavolatUrl(['query' => $sql_strankovani, 'query_params' => $this->list["sql_params"], 'format' => 'fetch_field']);
+                $pocet = $response["data"];
+            }
         }
 
-        $page = $this->getParameter("page")?$this->getParameter("page"):1;
+        // validace stranky - syrovy vstup z URL by jinak shodil aritmetiku (TypeError u nečíselné hodnoty)
+        // nebo nafoukl range() pri vypoctu kroku (page=999999 = ~1M prvku v pameti)
+        $page = (int) $this->getParameter("page");
+        if ($page < 1) { $page = 1; }
 
         // sestavit jednoznacny klic abych poznal o jaky jde list
         // todo pripadne by bylo potreba upravit aby fungovalo vice listu na strance
         $klic = $this->getPresenter()->getName().':'.$this->name;
 
+        // perzistence poctu na stranku - Nette session sekce misto raw $_SESSION
+        $perPageSession = $this->getPresenter()->getSession(self::SESSION_SECTION);
+
         // pokud prisel parametr per_page, tak zmenit (uzivatel rucne nastavuje)
         if(isset($parameters['pocet_na_stranku_potvrdit'])) {
-            $this->per_page = $parameters["per_page"];
-            $_SESSION['digionczDatagrid'][$klic] = $this->per_page;
-            //dump("nastavuju do session hodnotu ".$this->per_page);
+            // validace proti nabidce - jinak by sel pres URL poslat napr. per_page=99999999 (obri dotaz)
+            $zvoleno = $parameters["per_page"] ?? null;
+            if(in_array($zvoleno, $this->per_page_options)) {
+                $this->per_page = $zvoleno;
+                $perPageSession->set($klic, $this->per_page);
+            } else {
+                $this->per_page = min($this->per_page_options);
+            }
         } else {
 
             // pokud neprislo rucni potvrzeni poctu na stranku tak to vzit ze session
-            if(isset($_SESSION['digionczDatagrid'][$klic])) {
-
-                // overit, ze je hodnota v nabidce - pokud ne tak nedelat nic
-                if(in_array($_SESSION['digionczDatagrid'][$klic], $this->per_page_options)) {
-                    //dump("nastaveno na zaklade session");
-                    $this->per_page = $_SESSION['digionczDatagrid'][$klic];
-                } else {
-                    $this->per_page = min($this->per_page_options);
-                }
-
+            $ulozene = $perPageSession->get($klic);
+            if($ulozene !== null && in_array($ulozene, $this->per_page_options)) {
+                $this->per_page = $ulozene;
             } else {
                 $this->per_page = min($this->per_page_options);
             }
 
         }
 
-        if($this->per_page == 'all') {
-            $this->per_page = 9999999999;
+        // zobrazeni vsech zaznamu - bez LIMIT; paginator dostane realny pocet (1 stranka)
+        $zobrazit_vse = ($this->per_page === 'all');
+        if($zobrazit_vse) {
+            $this->per_page = max((int)$pocet, 1);
         }
 
         $this->template->pocet_radku_celkem = $pocet;
         $paginator->setItemCount($pocet); // celkový počet článků
         $paginator->setItemsPerPage($this->per_page); // počet položek na stránce
         $paginator->setPage($page); // číslo aktuální stránky
+
+        // prevzit oriznutou stranku z paginatoru (clamp do [firstPage, lastPage]) - pouziva se nize i v sablone
+        $page = $paginator->getPage();
 
 
         // spoticat pocet kroku
@@ -812,32 +914,36 @@ class ListFactory extends Control
             $this->template->paginator = $paginator;
 
 
-        if($this->groupBy) {
-            $sql .= ' GROUP BY ' . $this->groupBy;
+        $sloupec_razeni = $this->getParameter('sort');
+        $sloupec_razeni_smer = strtoupper((string)$this->getParameter('sort_w'));
+
+        // whitelist smeru razeni - ochrana proti SQL injection pres $_GET['sort_w']
+        if(!in_array($sloupec_razeni_smer, ['ASC', 'DESC'], true)) {
+            $sloupec_razeni_smer = 'ASC';
         }
 
-
-
-        $sloupec_razeni = $this->getParameter('sort');
-        $sloupec_razeni_smer = $this->getParameter('sort_w');
-
-        // pokud nechce uzivatel radit, dame defaultni dle nastaveni, opokud je
-
-        if(!$sloupec_razeni) {
-
-
+        // whitelist sloupce razeni - povolen pouze sloupec z addColumn nebo explicitne pres addSortableColumn
+        if($sloupec_razeni) {
+            $is_registered = array_key_exists($sloupec_razeni, $this->list["columns"]);
+            $is_extra_sortable = array_key_exists($sloupec_razeni, $this->allowedExtraSortColumns);
+            if(!$is_registered && !$is_extra_sortable) {
+                // neznamy sloupec - ignorovat misto shozeni, spadneme na default razeni
+                $sloupec_razeni = null;
+            }
         }
 
 
         // razeni uzivatelske
         if($sloupec_razeni) {
-            // najit si Column kvuli pripadnemu prekladu
-            $column = $this->getColumn($sloupec_razeni);
-            if(!$column) {
-                $this->vyvolatChybu("Konfigurace neodpovida - neznamy sloupec ".$sloupec_razeni);
+            // pokud je to sloupec z addColumn, pouzijeme jeho ->col (muze se lisit od aliasu)
+            // pokud je to extra sortable (neni v addColumn), pouzijeme primo nazev - uz je whitelisted
+            if(array_key_exists($sloupec_razeni, $this->list["columns"])) {
+                $sql_sloupec_razeni = $this->list["columns"][$sloupec_razeni]->col;
+            } else {
+                $sql_sloupec_razeni = $sloupec_razeni;
             }
 
-            $sql = $sql." ORDER BY ".$column->col." ".$sloupec_razeni_smer;
+            $sql = $sql." ORDER BY ".$sql_sloupec_razeni." ".$sloupec_razeni_smer;
 
         } elseif(isset($this->list["sql_sort"])) {
 
@@ -864,10 +970,8 @@ class ListFactory extends Control
 
         }
 
-        \Tracy\Debugger::barDump($this->template->parameters );
-
-        // pokud se exportuje vse
-        if(isset($this->list['export_all'])) {
+        // export vseho nebo uzivatelske "zobrazit vse" - bez LIMIT (drive magicke 9999999999)
+        if(isset($this->list['export_all']) || $zobrazit_vse) {
 
         } else {
             $sql = $sql." LIMIT ".$paginator->getLength()." OFFSET ".$paginator->getOffset();
@@ -876,12 +980,8 @@ class ListFactory extends Control
 
 
 
-        \Tracy\Debugger::barDump($sql);
-        \Tracy\Debugger::barDump($this->list["sql_params"]);
-
-
         if($this->dataSourceType == 'nette_database') {
-            $rows = $this->database->queryArgs($sql, $this->list["sql_params"])->fetchAll();
+            $rows = $this->database->query($sql, ...$this->list["sql_params"])->fetchAll();
         } elseif($this->dataSourceType == 'doctrine') {
             $rows = $this->database->getConnection()->executeQuery($sql, $this->list["sql_params"])->fetchAllAssociative();
         } elseif($this->dataSourceType == 'api') {
@@ -900,58 +1000,119 @@ class ListFactory extends Control
     }
 
 
-    private function export($head, $data, $format = 'CSV') {
-
-        //headers
-        if (ob_get_level()) ob_end_clean();
-
-        $nazev = 'export_'.date('Y-m-d Hi').".csv";
-
-        header('Pragma: public');
-        header('Expires: 0');
-        header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-        header('Content-Description: File Transfer');
-        header('Content-Type: text/csv');
-        header('Content-Disposition: attachment; filename='.$nazev.';');
-        header('Content-Transfer-Encoding: binary');
-
-        //open file pointer to standard output
-        $fp = fopen('php://output', 'w+');
-
-//add BOM to fix UTF-8 in Excel
-        fputs($fp, $bom =( chr(0xEF) . chr(0xBB) . chr(0xBF) ));
-        if ($fp)
-        {
-            // hlavicka
-            fputcsv($fp, $head, ";");
-
-            foreach($data as $key => $val) {
-
-                $pole = [];
-                foreach($val as $v) {
-                    $pole[] = trim(strip_tags((string)$v));
-                }
-
-                fputcsv($fp, $pole, ";");
-            }
-
-        }
-
-        fclose($fp);
-
-        $streamSize = ob_get_length();
-
-        header('Content-Length: '.$streamSize);
-
-        die(""); // musi tu byt, aby se nevykreslila stranka
-
-    }
-
-
     public function setRowClass($callback) {
 
         $this->rowClass = $callback;
 
+    }
+
+    // vola se ze sablony pri exportnim renderu - sber hodnot bunek pro CSV
+    public function addExportCell($id, $col, $value): void {
+        $this->exportData[$id][$col] = $value;
+    }
+
+    // vrati (pripadne vygeneruje) CSRF token ulozeny v Nette session sekci tohoto listu
+    public function getCsrfToken(): string {
+        $section = $this->getPresenter()->getSession(self::SESSION_SECTION);
+        $token = $section->get('csrfToken');
+        if (!is_string($token) || $token === '') {
+            $token = bin2hex(random_bytes(16));
+            $section->set('csrfToken', $token);
+        }
+        return $token;
+    }
+
+    // overeni CSRF tokenu - volá handler hromadné akce: $datagrid->verifyToken($request->getPost('_sec'))
+    public function verifyToken(?string $token): bool {
+        $stored = $this->getPresenter()->getSession(self::SESSION_SECTION)->get('csrfToken');
+        return is_string($stored) && is_string($token) && hash_equals($stored, $token);
+    }
+
+    // posbira parametry, ktere NEPATRI tomuto listu (jine listy, persistentni parametry aplikace),
+    // aby je odeslani GET formulare tohoto listu nevymazalo z URL - viz multi-instance
+    private function collectForeignParams(): array {
+        $out = [];
+        // uniqueId = plna cesta komponenty (u listu primo pod presenterem == name) -> spolehlivy prefix vlastnich parametru
+        $prefix = $this->getUniqueId() . '-';
+        $skip = ['do' => true, 'action' => true, 'presenter' => true];
+        foreach ($this->getPresenter()->getRequest()->getParameters() as $key => $value) {
+            $key = (string)$key;
+            // vynechat vlastni parametry (resi je tento formular sam) a Nette interni klice (_fid, ...)
+            if (isset($skip[$key]) || $key === '' || $key[0] === '_' || str_starts_with($key, $prefix)) {
+                continue;
+            }
+            $this->flattenParam($key, $value, $out);
+        }
+        return $out;
+    }
+
+    // rekurzivni rozbaleni parametru na ploche dvojice nazev => hodnota pro skryta pole formulare
+    // (zvlada libovolne zanoreni pole: s[col][sub] => val)
+    private function flattenParam(string $name, $value, array &$out): void {
+        if (is_array($value)) {
+            foreach ($value as $k => $v) {
+                $this->flattenParam($name . '[' . $k . ']', $v, $out);
+            }
+        } else {
+            $out[$name] = (string)$value;
+        }
+    }
+
+    // najde pozici hlavniho (top-level) klicoveho slova FROM - ignoruje vyskyty v zavorkach,
+    // v retezcich a v identifikatorech. Slouzi k odolnemu sestaveni COUNT dotazu.
+    private function findMainFromPos(string $sql): ?int {
+        $len = strlen($sql);
+        $depth = 0;
+        $quote = null; // aktivni uvozovka: ' " `
+        $i = 0;
+        while ($i < $len) {
+            $ch = $sql[$i];
+
+            if ($quote !== null) {
+                // escape zpetnym lomitkem (jen v ' a ")
+                if ($ch === '\\' && $quote !== '`') { $i += 2; continue; }
+                if ($ch === $quote) {
+                    // zdvojena uvozovka = escapovany znak, ne konec retezce
+                    if ($i + 1 < $len && $sql[$i + 1] === $quote) { $i += 2; continue; }
+                    $quote = null;
+                }
+                $i++;
+                continue;
+            }
+
+            if ($ch === "'" || $ch === '"' || $ch === '`') { $quote = $ch; $i++; continue; }
+            if ($ch === '(') { $depth++; $i++; continue; }
+            if ($ch === ')') { $depth--; $i++; continue; }
+
+            if ($depth === 0 && ($ch === 'f' || $ch === 'F') && strtoupper(substr($sql, $i, 4)) === 'FROM') {
+                $before = $i === 0 ? ' ' : $sql[$i - 1];
+                $after = ($i + 4 < $len) ? $sql[$i + 4] : ' ';
+                $okBefore = !ctype_alnum($before) && $before !== '_';
+                $okAfter = !ctype_alnum($after) && $after !== '_';
+                if ($okBefore && $okAfter) {
+                    return $i;
+                }
+            }
+
+            $i++;
+        }
+        return null;
+    }
+
+    // sestavi COUNT dotaz odolny vuci JOINum s duplicitnimi nazvy sloupcu (napr. SELECT * pres dve tabulky s 'id').
+    // Misto puvodniho seznamu sloupcu pouzije "SELECT 1" - duplicitni nazvy uz nevadi a pocet radku/skupin sedi.
+    // U DISTINCT (nebo kdyz se FROM nepodari najit) zachova puvodni SELECT, aby pocet zustal spravny.
+    private function sestavitCountDotaz(string $sql): string {
+        $jeDistinct = (bool)preg_match('/^\s*SELECT\s+DISTINCT(ROW)?\b/i', $sql);
+        $fromPos = $this->findMainFromPos($sql);
+
+        if (!$jeDistinct && $fromPos !== null) {
+            $vnitrni = 'SELECT 1 ' . substr($sql, $fromPos);
+        } else {
+            $vnitrni = $sql;
+        }
+
+        return "SELECT COUNT(*) FROM (" . $vnitrni . ") AS _count_table";
     }
 
     public static function vyvolatChybu($chyba) {

@@ -1,5 +1,11 @@
-{dump}
 {var $sirka_action_tlacitka = 11}
+{var $listScopeId = 'digionczDatagrid-' . $digionList->name}
+{var $listScopeSelector = '#' . $listScopeId}
+{var $listParamPrefix = $digionList->name . '-'}
+{* ID selektory pro JS - sestaveny v PHP, v JS jsou vypsany Lattem v kontextu <script> bez rucnich uvozovek *}
+{var $selectAllId = '#selectAll-' . $digionList->name}
+{var $doGroupActionId = '#doGroupAction-' . $digionList->name}
+{var $groupActionLinkId = '#group_action_link-' . $digionList->name}
 
 {$customHtml|noescape}
 
@@ -19,8 +25,11 @@
         transform: rotate(90deg);
     }
     .col_data { position: relative; padding-right: 28px !important; }
-    .fathgrid th.sorted-asc::after { content:"▲";position:absolute;right: 0.4em;}
-    .fathgrid th.sorted-desc::after { content:"▼";position:absolute;right: 0.4em;}
+    /* odkaz v zahlavi se roztahuje na celou bunku, aby byla klikaci i sipka (pseudo-element ::after) */
+    .fathgrid th.col_data > a { display: block; position: relative; color: inherit; text-decoration: none; min-height: 1em; }
+    .fathgrid th.col_data > a:hover { text-decoration: underline; cursor: pointer; }
+    .fathgrid th.sorted-asc > a::after { content:"▲"; position:absolute; right: 0.4em; top: 0; }
+    .fathgrid th.sorted-desc > a::after { content:"▼"; position:absolute; right: 0.4em; top: 0; }
     .digionczDatagrid { font-size: 14px !important; width: 100%; }
 
     .digionList-strankovani .btn { margin-right: 2px; }
@@ -88,124 +97,100 @@
     </style>
 
     <script>
-
         $(document).ready(function() {
+            var scope = {$listScopeSelector};
 
-            $("input:checkbox:not(:checked)").each(function() {
-                var column = "table ." + $(this).attr("name");
+            $(scope + ' input:checkbox:not(:checked)').each(function() {
+                var column = scope + ' .' + $(this).attr('name');
                 $(column).hide();
             });
 
-            $("input:checkbox").click(function(){
-                var column = "table ." + $(this).attr("name");
+            $(scope + ' input:checkbox').click(function() {
+                var column = scope + ' .' + $(this).attr('name');
                 $(column).toggle();
             });
-
         });
-
     </script>
     {/if}
 
 <script>
-    $( document ).ready(function() {
+    $(document).ready(function() {
+
+        var scope = {$listScopeSelector};
+        var selectAllId = {$selectAllId};
+        var doGroupActionId = {$doGroupActionId};
+        var groupActionLinkId = {$groupActionLinkId};
+        var groupActionToken = {$csrfToken};
 
         // kdyz se pisou datumy, davaji se do jednoho pole
-        $(".filter_date_1, .filter_date_2").change(function() {
-
+        $(scope + ' .filter_date_1, ' + scope + ' .filter_date_2').change(function() {
             var datum1 = $(this).parent().find('.filter_date_1').val();
             var datum2 = $(this).parent().find('.filter_date_2').val();
-
-            $(this).parent().find('.filter_date_sum').val(datum1+'||'+datum2);
-
-            console.log('zapisuju: '+datum1+'||'+datum2);
-
+            $(this).parent().find('.filter_date_sum').val(datum1 + '||' + datum2);
         });
 
-
         // datum bez casu
-        $( ".search_date" ).datepicker(
-            {
-                //defaultDate:  new Date($(this ).val())
-                dateFormat: 'yy-mm-dd'
-            }
-        ).on('changeDate', function (ev) {
+        $(scope + ' .search_date').datepicker({
+            dateFormat: 'yy-mm-dd'
+        }).on('changeDate', function() {
             $(this).change();
         });
 
         // datum s casem
-        $( ".search_datetime" ).datetimepicker({
-            //defaultDate:  new Date($(this ).val())
+        $(scope + ' .search_datetime').datetimepicker({
             dateFormat: 'yy-mm-dd',
-            orientation: "bottom left"
-        }).on('changeDate', function (ev) {
+            orientation: 'bottom left'
+        }).on('changeDate', function() {
             $(this).change();
         });
 
-
-        // check / uncheck all
-        $("#selectAll").click(function(){
-            $("input[type=checkbox]").prop('checked', $(this).prop('checked'));
+        // check / uncheck all - jen v ramci tohoto listu
+        $(selectAllId).click(function() {
+            $(scope + ' input.ids[type=checkbox]').prop('checked', $(this).prop('checked'));
         });
 
-        // zobrazit filtrovani
-        $('.showInlineSearch').click(function() {
-
-            $('.inlineSearch').toggle();
-
+        // zobrazit filtrovani - jen v ramci tohoto listu
+        $(scope + ' .showInlineSearch').click(function() {
+            $(scope + ' .inlineSearch').toggle();
         });
 
-        // kliknut na hromadnou akci
-        $("#doGroupAction").click(function(e) {
+        // kliknut na hromadnou akci - vse scopovane
+        $(doGroupActionId).click(function() {
 
-            // poslat jako formular na danou akci
-            var url_akce = $("#group_action_link option:selected").val();
+            var url_akce = $(groupActionLinkId + ' option:selected').val();
 
-
-            if(url_akce == "") {
-                alert("Nebyla vybraná žádná akce");
+            if (url_akce === '') {
+                alert('Nebyla vybraná žádná akce');
                 return false;
             }
 
-            console.log(url_akce);
-
-            // najit vsechny ids
             var ids = [];
-            $( ".ids" ).each(function() {
-                if($( this ).is(':checked')) {
+            $(scope + ' .ids').each(function() {
+                if ($(this).is(':checked')) {
                     ids.push($(this).val());
                 }
             });
 
-            console.log(ids);
+            alert('Akce byla spuštěna. Klikněte na OK a počkejte na potvrzení dokončení akce.');
 
-            alert("Akce byla spuštěna. Klikněte na OK a počkejte na potvrzení dokončení akce.");
-
-            // poslat
-            $.post( url_akce, {
-
-                ids: ids
-
-            })
-
-                .done(function( data ) {
-
-                    if(data.presmerovani) {
+            $.post(url_akce, { ids: ids, _sec: groupActionToken })
+                .done(function(data) {
+                    if (data.presmerovani) {
                         window.location.replace(data.presmerovani);
                     } else {
-
-                        $( ".ids" ).each(function() {
-                           $(this).prop( "checked", false );
+                        $(scope + ' .ids').each(function() {
+                            $(this).prop('checked', false);
                         });
-
-                        alert("Akce byla provedena: "+data.hlaska);
-
+                        alert('Akce byla provedena: ' + data.hlaska);
                     }
-
+                })
+                .fail(function(jqXHR, textStatus, errorThrown) {
+                    alert('Chyba při provádění akce: ' + textStatus + '\n' + errorThrown);
+                    console.error('AJAX error:', textStatus, errorThrown, jqXHR);
                 });
-
         });
 
-    } );
+    });
 </script>
 
 
@@ -213,28 +198,36 @@
 {* formy se budou resit jednotlivima tlacitkama *}
     {*link this*}
 <form class="digionList" method="get" action="{link this}">
-    {* pripravit parametry, ktere mame *}
+    {* pripravit parametry, ktere mame - vse prefixovane jmenem komponenty kvuli nezavislosti vice listu *}
     {foreach $parameters as $k => $v}
 
         {if is_array($v)}
             {foreach $v as $k2 => $va}
-                <input type="hidden" name="{$k}[{$k2}]" value="{$va}" />
+                <input type="hidden" name="{$listParamPrefix}{$k}[{$k2}]" value="{$va}" />
             {/foreach}
         {else}
-            <input type="hidden" name="{$k}" value="{$v}" />
+            <input type="hidden" name="{$listParamPrefix}{$k}" value="{$v}" />
         {/if}
 
     {/foreach}
 
-<table id="digionczDatagrid-{$digionList->name}" class="digionczDatagrid table table-responsive table-hover table-bordered fathgrid">
+    {* parametry ostatnich listu / aplikace - aby je GET submit tohoto formulare nesmazal z URL (multi-instance) *}
+    {foreach $foreignParams as $fname => $fval}
+        <input type="hidden" name="{$fname}" value="{$fval}" />
+    {/foreach}
+
+<table id="{$listScopeId}" class="digionczDatagrid table table-responsive table-hover table-bordered fathgrid">
     <thead class="thead-light">
 
-    {var $pridat = 1}
-    {if count($group_actions) > 0}{var $pridat = 1}{/if}
+    {*
+        celkovy colspan vcetne akcniho sloupce (vzdy 1) a pripadneho group-action checkbox sloupce
+        pouziva se pro header (quick filtry), footer navigaci a info radek
+    *}
+    {var $colspan_celkem = count($columns) + 1 + (count($group_actions) > 0 ? 1 : 0)}
 
     <tr n:if="count($quickFilters) > 0">
-        <td colspan="{count($columns)+$pridat}" style="text-align: right">Rychlé filtry: {foreach $quickFilters as $filtr}
-              <a class="btn btn-primary btn-sm" href="{plink this, 'quick-filter' => $filtr[0]}">zobrazit {$filtr[1]}</a>
+        <td colspan="{$colspan_celkem}" style="text-align: right">Rychlé filtry: {foreach $quickFilters as $filtr}
+              <a class="btn btn-primary btn-sm" n:href="this, 'quick-filter' => $filtr[0], 's' => null, 'stype' => null, 'page' => null">zobrazit {$filtr[1]}</a>
           {/foreach}</td>
     </tr>
 
@@ -309,7 +302,7 @@
     <tr class="inlineSearch"{if $defaultHideSearch == true && count($filtrovani) == 0} style="display: none"{/if}>
     {if $list->toolbarSearch}
         <th style="text-align: center;" n:if="count($group_actions) > 0">
-            <input type="checkbox" id="selectAll" />
+            <input type="checkbox" id="selectAll-{$digionList->name}" />
         </th>
 
         {foreach $columns as $col}
@@ -317,14 +310,14 @@
                 {if $col->filter}
 
                     {* nastavit vychozi styl hledani podle nastaveni sloupce, ktere neni mozne uzivatelsky zmenit *}
-                    {if $list->toolbarSearchAdvanced == false or ($col->filter_type == "date_range" or $col->filter_type == "datetime_range")}
-                        <input type="hidden" name="stype[{$col->col}]" value="{$col->filter_mode}" />
+                    {if $list->toolbarSearchAdvanced == false or in_array($col->filter_type, ["date_range", "datetime_range", "select"], true)}
+                        <input type="hidden" name="{$listParamPrefix}stype[{$col->col}]" value="{$col->filter_mode}" />
                     {else}
                         {var $selected = ''}
                         {if isset($filtrovani[$col->col])}{var $selected = $filtrovani[$col->col][1]}{/if}
 
                         {* pokud chceme pokročilé hledání - vic typu *}
-                        <select name="stype[{$col->col}]" style="width: 100%; margin-bottom: 2px;">
+                        <select name="{$listParamPrefix}stype[{$col->col}]" style="width: 100%; margin-bottom: 2px;">
                             <option value="like" {if $selected == 'like'}selected{/if}>obsahuje</option>
                             <option value="not_like" {if $selected == 'not_like'}selected{/if}>neobsahuje</option>
                             <option value="same" {if $selected == 'same'}selected{/if}>je rovno</option>
@@ -347,16 +340,17 @@
                     {/if}
 
                     {if $col->filter_type == "input"}
-                        <input class="search_{$col->type}" style="width: 100%;" type="text" name="s[{$col->col}]" value="{if isset($filtrovani[$col->col])}{$filtrovani[$col->col][2]}{/if}" />
+                        <input class="search_{$col->type}" style="width: 100%;" type="text" name="{$listParamPrefix}s[{$col->col}]" value="{if isset($filtrovani[$col->col])}{$filtrovani[$col->col][2]}{/if}" />
                     {elseif $col->filter_type == "select"}
-                        <select class="search_{$col->type}" style="width: 100%;" name="s[{$col->col}]">
+                        <select class="search_{$col->type}" style="width: 100%;" name="{$listParamPrefix}s[{$col->col}]">
+                            <option value="">—</option>
                             {foreach $col->filter_data as $filter_id => $filter_option}
-                                <option {if isset($filtrovani[$col->col]) && $filtrovani[$col->col][2] == $filter_id}selected{/if} value="{$filter_id}">{$filter_option|noescape}</option>
+                                <option {if isset($filtrovani[$col->col]) && $filtrovani[$col->col][2] == $filter_id}selected{/if} value="{$filter_id}">{$filter_option}</option>
                             {/foreach}
                         </select>
                     {elseif $col->filter_type == "date_range" or $col->filter_type == "datetime_range"}
                         {if isset($filtrovani[$col->col])}{var $cast_datum = explode('||', $filtrovani[$col->col][2])}{/if}
-                        <input class="filter_date_sum search_{$col->type}" type="hidden" name="s[{$col->col}]" value="{if isset($filtrovani[$col->col])}{$filtrovani[$col->col][2]}{/if}" />
+                        <input class="filter_date_sum search_{$col->type}" type="hidden" name="{$listParamPrefix}s[{$col->col}]" value="{if isset($filtrovani[$col->col])}{$filtrovani[$col->col][2]}{/if}" />
                         <input class="filter_date_1 search_{$col->type}" placeholder="datum{if $col->filter_type == "datetime_range"} a čas{/if} od" style="width: 100%;" type="text" value="{if isset($filtrovani[$col->col])}{$cast_datum[0]}{/if}" />
                         <input class="filter_date_2 search_{$col->type}" placeholder="datum{if $col->filter_type == "datetime_range"} a čas{/if} do" style="width: 100%;" type="text" value="{if isset($filtrovani[$col->col])}{$cast_datum[1]}{/if}" />
                     {/if}
@@ -368,7 +362,7 @@
 
         <th style="text-align: center">
             <input type="submit" name="filtrovat" class="btn btn-sm btn-success btn-xs" value="Filtrovat" />
-            <a href="{plink this}" n:if='count($digionList->filter) > 0' class="btn btn-sm btn-danger btn-xs">Zrušit filtr</a>
+            <a n:href="this, 's' => null, 'stype' => null, 'quick-filter' => null, 'page' => null" n:if='count($digionList->filter) > 0' class="btn btn-sm btn-danger btn-xs">Zrušit filtr</a>
         </th>
     {/if}
     </tr>
@@ -379,7 +373,7 @@
     <tbody>
         {foreach $rows as $row}
         <tr{if $rowClass} class="{$rowClass($row)|noescape}"{/if}>
-            <td n:if="count($group_actions) > 0" style="text-align: center;"><input type="checkbox" class="ids" name="ids[]" value="{$row['id']}" /></td>
+            <td n:if="count($group_actions) > 0" style="text-align: center;"><input type="checkbox" class="ids" name="ids[]" value="{$row['id'] ?? ''}" /></td>
             {foreach $columns as $col}
                 <td class="col{$iterator->counter}">
                     {capture $hodnota}
@@ -404,7 +398,7 @@
                     {/if}
                     {/capture}
                     {$hodnota|noescape} {* vypsat *}
-                    {var $_POST['export'][$row['id']][$col->col] = $hodnota} {* vlozit do pole kvuli exportu *}
+                    {if isset($export) && $export && isset($row['id'])}{do $digionList->addExportCell($row['id'], $col->col, $hodnota)}{/if} {* sber dat pro CSV export *}
                 </td>
             {/foreach}
 
@@ -413,7 +407,7 @@
                 <td style="text-align: center;">
                     {foreach $buttons as $action}
 
-                        {var $hodnota_id = $row['id']}
+                        {var $hodnota_id = $row['id'] ?? null}
                         {if isset($action->params['id'])}
                             {var $hodnota_id = $row[$action->params['id']]}
                         {/if}
@@ -431,22 +425,20 @@
 
     <tfoot>
     <tr n:if="count($group_actions) > 0">
-        <td colspan="{1+count($group_actions)+count($columns)}">Všechny zakšrtnutné: <select id="group_action_link" name="group_action_link">
+        <td colspan="{$colspan_celkem}">Všechny zaškrtnuté: <select id="group_action_link-{$digionList->name}" name="group_action_link">
                 <option value="">-- vyberte --</option>
                 {foreach $group_actions as $group_action}
                     <option value="{$group_action->link}">{$group_action->name}</option>
                 {/foreach}
             </select>
-            <a id="doGroupAction" class="btn btn-sm btn-success">Proveď</a>
+            <a id="doGroupAction-{$digionList->name}" class="btn btn-sm btn-success">Proveď</a>
         </td>
     </tr>
 
-    {var $pridat = 0}
-    {if count($group_actions) > 0}{php $pridat = 1}{/if}
     <tr class="digionList-strankovani">
-        <td colspan="{count($columns)+$pridat}">
+        <td colspan="{$colspan_celkem - 1}">
 
-                {if isset($textove) &&  !$paginator->isFirst()}
+                {if !$paginator->isFirst()}
                     <a class="btn btn-sm btn-default btn-secondary" n:href="this, (expand)$parameters, 'page' => 1">První</a>
 
                     <a class="btn btn-sm btn-default btn-secondary" n:href="this, (expand)$parameters, 'page' => $paginator->page-1">Předchozí</a>
@@ -466,7 +458,7 @@
 
             {*<span style="background: none; border: 0px; color: black; padding-left: 0px;" class="btn btn-sm btn-default btn-secondary">Stránka {$paginator->getPage()} z {$paginator->getPageCount()}</span>*}
 
-        {if isset($textove) && !$paginator->isLast()}
+        {if !$paginator->isLast()}
 
                     <a class="btn btn-sm btn-default btn-secondary" n:href="this, (expand)$parameters, 'page' => $paginator->getPage() + 1">Další</a>
 
@@ -475,23 +467,23 @@
 
         </td>
         <td style="text-align: right;">Na stránku:
-            <select name="per_page">
+            <select name="{$listParamPrefix}per_page">
                 {foreach $list->per_page_options as $pocet}
                     <option {if $list->per_page == $pocet}selected{/if} value="{$pocet}">{if $pocet == 'all'}vše{else}{$pocet}{/if}</option>
                 {/foreach}
             </select>
-            <input class="btn btn-sm btn-success" type="submit" name="pocet_na_stranku_potvrdit" value="Nastav" />
+            <input class="btn btn-sm btn-success" type="submit" name="{$listParamPrefix}pocet_na_stranku_potvrdit" value="Nastav" />
         </td>
     </tr>
 
     <tr>
-        <td style="font-style: italic;" colspan="{count($columns)+$pridat}">Zobrazuji záznamy {(($paginator->page-1)*$list->per_page)+1} - {var $kolik = ($paginator->page*$list->per_page)}{if $kolik > $pocet_radku_celkem}{$pocet_radku_celkem}{else}{$kolik}{/if} z celkem {$pocet_radku_celkem}.</td>
+        <td style="font-style: italic;" colspan="{$colspan_celkem - 1}">Zobrazuji záznamy {(($paginator->page-1)*$list->per_page)+1} - {var $kolik = ($paginator->page*$list->per_page)}{if $kolik > $pocet_radku_celkem}{$pocet_radku_celkem}{else}{$kolik}{/if} z celkem {$pocet_radku_celkem}.</td>
         <td style="text-align: right;">Celkem {$pocet_radku_celkem} záznamů.</td>
     </tr>
 
 
     <tr n:if="$digionList->csvExport">
-        <td colspan="{count($columns)+$pridat+1}">
+        <td colspan="{$colspan_celkem}">
             <a class="btn btn-sm btn-primary" href="{link export!, (expand)$parameters+['data' => 'current']}">Exportovat do CSV tuto stránku</a>
             <a class="btn btn-sm btn-primary" href="{link export!, (expand)$parameters+['data' => 'all']}">Exportovat do CSV vše</a>
         </td>

@@ -3,13 +3,13 @@ namespace Digioncz\Datagrid;
 class Button
 {
 
-    public $name;
-    public $link;
-    public $css_class;
-    public $params;    
-    public $width = false;     
+    public string $name;
+    public string $link;
+    public string $css_class = '';
+    public array $params = [];
+    public int|false $width = false;
 
-    public function __construct($database, $name, $link, $css_class = '', $params = []) {
+    public function __construct($name, $link, $css_class = '', $params = []) {
 
         $this->name = $name;
         $this->link = $link;
@@ -19,7 +19,7 @@ class Button
     }
 
 
-    public function setWidth($width) {
+    public function setWidth($width): self {
         if($width != false) {
             $width = (int)$width; // prevest na cislo
         }
