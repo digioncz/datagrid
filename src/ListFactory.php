@@ -91,6 +91,11 @@ class ListFactory extends Control
 
     public function handleExport($data): void {
 
+        // Odkaz v sablone je pouze UI; signal lze zavolat primo, proto export overit i na serveru.
+        if(!$this->csvExport) {
+            $this->getPresenter()->error('CSV export is not enabled.', 403);
+        }
+
         // parametr data se vyuziva na porovnani
         if($data == 'all') {
             $this->list['export_all'] = $data;
