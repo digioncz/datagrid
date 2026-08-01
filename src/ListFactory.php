@@ -80,7 +80,7 @@ class ListFactory extends Control
     {
         parent::saveState($params);
 
-        $stateKeys = ['sort', 'sort_w', 'page', 's', 'stype', 'quick-filter'];
+        $stateKeys = ['sort', 'sort_w', 'page', 's', 'stype', 'quickfilter'];
         foreach ($stateKeys as $key) {
             $value = $this->getParameter($key);
             if ($value !== null && $value !== '' && $value !== []) {
@@ -424,7 +424,7 @@ class ListFactory extends Control
     private function overitRychlyFiltr() {
 
         // scoped parametr komponenty - kazdy list ma sveho quick-filtra nezavisle
-        $quickFilter = $this->getParameter('quick-filter');
+        $quickFilter = $this->getParameter('quickfilter');
 
         if($quickFilter !== null) {
 
@@ -849,8 +849,8 @@ class ListFactory extends Control
         if ($page < 1) { $page = 1; }
 
         // sestavit jednoznacny klic abych poznal o jaky jde list
-        // todo pripadne by bylo potreba upravit aby fungovalo vice listu na strance
-        $klic = $this->getPresenter()->getName().':'.$this->name;
+        // uniqueId (ne name) - zanorene listy maji shodne name, klic by se jim v session prekryval
+        $klic = $this->getPresenter()->getName().':'.$this->getUniqueId();
 
         // perzistence poctu na stranku - Nette session sekce misto raw $_SESSION
         $perPageSession = $this->getPresenter()->getSession(self::SESSION_SECTION);

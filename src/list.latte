@@ -1,11 +1,11 @@
 {var $sirka_action_tlacitka = 11}
-{var $listScopeId = 'digionczDatagrid-' . $digionList->name}
+{var $listScopeId = 'digionczDatagrid-' . $digionList->getUniqueId()}
 {var $listScopeSelector = '#' . $listScopeId}
-{var $listParamPrefix = $digionList->name . '-'}
+{var $listParamPrefix = $digionList->getUniqueId() . '-'}
 {* ID selektory pro JS - sestaveny v PHP, v JS jsou vypsany Lattem v kontextu <script> bez rucnich uvozovek *}
-{var $selectAllId = '#selectAll-' . $digionList->name}
-{var $doGroupActionId = '#doGroupAction-' . $digionList->name}
-{var $groupActionLinkId = '#group_action_link-' . $digionList->name}
+{var $selectAllId = '#selectAll-' . $digionList->getUniqueId()}
+{var $doGroupActionId = '#doGroupAction-' . $digionList->getUniqueId()}
+{var $groupActionLinkId = '#group_action_link-' . $digionList->getUniqueId()}
 
 {$customHtml|noescape}
 
@@ -227,7 +227,7 @@
 
     <tr n:if="count($quickFilters) > 0">
         <td colspan="{$colspan_celkem}" style="text-align: right">Rychlé filtry: {foreach $quickFilters as $filtr}
-              <a class="btn btn-primary btn-sm" n:href="this, 'quick-filter' => $filtr[0], 's' => null, 'stype' => null, 'page' => null">zobrazit {$filtr[1]}</a>
+              <a class="btn btn-primary btn-sm" n:href="this, 'quickfilter' => $filtr[0], 's' => null, 'stype' => null, 'page' => null">zobrazit {$filtr[1]}</a>
           {/foreach}</td>
     </tr>
 
@@ -302,7 +302,7 @@
     <tr class="inlineSearch"{if $defaultHideSearch == true && count($filtrovani) == 0} style="display: none"{/if}>
     {if $list->toolbarSearch}
         <th style="text-align: center;" n:if="count($group_actions) > 0">
-            <input type="checkbox" id="selectAll-{$digionList->name}" />
+            <input type="checkbox" id="selectAll-{$digionList->getUniqueId()}" />
         </th>
 
         {foreach $columns as $col}
@@ -362,7 +362,7 @@
 
         <th style="text-align: center">
             <input type="submit" name="filtrovat" class="btn btn-sm btn-success btn-xs" value="Filtrovat" />
-            <a n:href="this, 's' => null, 'stype' => null, 'quick-filter' => null, 'page' => null" n:if='count($digionList->filter) > 0' class="btn btn-sm btn-danger btn-xs">Zrušit filtr</a>
+            <a n:href="this, 's' => null, 'stype' => null, 'quickfilter' => null, 'page' => null" n:if='count($digionList->filter) > 0' class="btn btn-sm btn-danger btn-xs">Zrušit filtr</a>
         </th>
     {/if}
     </tr>
@@ -425,13 +425,13 @@
 
     <tfoot>
     <tr n:if="count($group_actions) > 0">
-        <td colspan="{$colspan_celkem}">Všechny zaškrtnuté: <select id="group_action_link-{$digionList->name}" name="group_action_link">
+        <td colspan="{$colspan_celkem}">Všechny zaškrtnuté: <select id="group_action_link-{$digionList->getUniqueId()}" name="group_action_link">
                 <option value="">-- vyberte --</option>
                 {foreach $group_actions as $group_action}
                     <option value="{$group_action->link}">{$group_action->name}</option>
                 {/foreach}
             </select>
-            <a id="doGroupAction-{$digionList->name}" class="btn btn-sm btn-success">Proveď</a>
+            <a id="doGroupAction-{$digionList->getUniqueId()}" class="btn btn-sm btn-success">Proveď</a>
         </td>
     </tr>
 

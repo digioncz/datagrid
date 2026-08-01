@@ -131,7 +131,7 @@
                 <ul>
                     <li><strong>Scoped DOM id a jQuery selektory</strong> — <code>selectAll-{name}</code>, <code>doGroupAction-{name}</code>, <code>group_action_link-{name}</code>. Všechny JS handlery omezené na <code>#digionczDatagrid-{name}</code>.</li>
                     <li><strong>Prefixované form inputy</strong> — všechna jména vstupů nesou prefix <code>{componentName}-</code>, po submitu Nette automaticky namapuje na správnou komponentu.</li>
-                    <li><strong>Scoped <code>quick-filter</code></strong> — čte se přes <code>$this-&gt;getParameter('quick-filter')</code> místo globálního <code>$_GET</code>.</li>
+                    <li><strong>Scoped <code>quickfilter</code></strong> — čte se přes <code>$this-&gt;getParameter('quickfilter')</code> místo globálního <code>$_GET</code>.</li>
                     <li><strong>Metoda <code>saveState()</code></strong> — zachovává state listu při generování URL z jakékoli komponenty na stránce. Dva listy si neprorazí stav.</li>
                 </ul>
 
@@ -405,7 +405,7 @@ $list-&gt;addSortableColumn('k_poradi'); // pouzitelne v URL: ?sort=k_poradi</co
                 <div class="method-def">
                     <code class="signature">saveState(array &amp;$params): void</code>
                     <span class="badge bg-success">v1.8.0</span>
-                    <div class="desc">Nette lifecycle metoda. Zachovává state listu (<code>sort</code>, <code>sort_w</code>, <code>page</code>, <code>s</code>, <code>stype</code>, <code>quick-filter</code>) při generování URL kdekoli na stránce. Nevolat přímo.</div>
+                    <div class="desc">Nette lifecycle metoda. Zachovává state listu (<code>sort</code>, <code>sort_w</code>, <code>page</code>, <code>s</code>, <code>stype</code>, <code>quickfilter</code>) při generování URL kdekoli na stránce. Nevolat přímo.</div>
                 </div>
             </section>
 
@@ -920,12 +920,12 @@ class ObjednavkyPresenter extends Presenter
                     <li><code>sort_w</code> — směr (<code>ASC</code> / <code>DESC</code>)</li>
                     <li><code>s[col]</code> — hodnota filtru pro sloupec <code>col</code></li>
                     <li><code>stype[col]</code> — operátor filtru pro sloupec <code>col</code></li>
-                    <li><code>quick-filter</code> — aktivní rychlý filtr</li>
+                    <li><code>quickfilter</code> — aktivní rychlý filtr</li>
                     <li><code>per_page</code>, <code>pocet_na_stranku_potvrdit</code> — submit formuláře pro volbu počtu na stránku</li>
                 </ul>
 
                 <h4>State preservation (<code>saveState</code>)</h4>
-                <p>Při generování URL Nette volá <code>saveState()</code> na každé komponentě v page tree. Náš override vloží do URL aktivní state (<code>sort</code>, <code>sort_w</code>, <code>page</code>, <code>s</code>, <code>stype</code>, <code>quick-filter</code>) pro <em>tuto</em> komponentu. Link z jednoho listu tak automaticky zachová state druhého listu.</p>
+                <p>Při generování URL Nette volá <code>saveState()</code> na každé komponentě v page tree. Náš override vloží do URL aktivní state (<code>sort</code>, <code>sort_w</code>, <code>page</code>, <code>s</code>, <code>stype</code>, <code>quickfilter</code>) pro <em>tuto</em> komponentu. Link z jednoho listu tak automaticky zachová state druhého listu.</p>
 
                 <h4>Session klíč</h4>
                 <p>Nastavený počet řádků na stránku se ukládá do Nette session sekce <code>Digioncz.Datagrid</code> (sdílené i s CSRF tokenem) pod klíčem <code>{presenter}:{componentName}</code>. Každý list má tedy vlastní uloženou preferenci, která přežívá přes URL bez parametrů.</p>
