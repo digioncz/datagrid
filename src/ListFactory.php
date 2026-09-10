@@ -657,9 +657,17 @@ class ListFactory extends Control
                 // pokud je to alias
                 if(isset($alias[$sloupec_alias])) {
                     $sloupec_original = $alias[$sloupec_alias];
-                } else {
+                } elseif(isset($sloupce_simple[$sloupec_alias])) {
                     // mam nazev sloupce, ale ten se uvadi bez tabulk -> musim si ze selectu zjistit, k cemu patri
                     $sloupec_original = $sloupce_simple[$sloupec_alias].".".$sloupec_alias;
+                } elseif(strpos($sloupec_alias, ".") !== false) {
+                    // sloupec uz je kvalifikovany tabulkou (napr. "produkt.nazev") - pouzit primo
+                    $sloupec_original = $sloupec_alias;
+                } else {
+                    // sloupec je registrovany pres addColumn, ale v SQL listu vubec neni. Driv se
+                    // slozil nesmyslny vyraz ".sloupec" a dotaz spadl na SQL chybe, ze ktere nebylo
+                    // poznat, kde je problem - radeji rovnou rict, co chybi.
+                    $this->vyvolatChybu("Podle sloupce '".$sloupec_alias."' nelze filtrovat - není v SQL listu (setSql). Doplň ho do SELECT, nebo u sloupce zavolej disableFilter().");
                 }
 
                 // fix pro id, protoze to maji vsechny tabulky a explicitne se malokdy uvadi
