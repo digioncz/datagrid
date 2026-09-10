@@ -705,14 +705,25 @@ class ListFactory extends Control
 
                 }
 
+                // Porovnani s '' ma smysl jen u textovych sloupcu. U cisel MySQL prazdny retezec
+                // pretypuje na 0 (a "je prazdne" pak hlasilo i radky s hodnotou 0), u datumu ho
+                // ve striktnim rezimu rovnou odmitne (1525 Incorrect DATETIME value). Jinde tedy
+                // prazdna hodnota = jedine NULL.
+                $textovy_sloupec = isset($this->list["columns"][$filtr[0]])
+                    && $this->list["columns"][$filtr[0]]->type === Column::TYPE_TEXT;
+
                 // is_not_empty
                 if($filtr[1] == "is_empty") {
-                    $vlastni_zapis_txt = "(".$sloupec_original." IS NULL OR ".$sloupec_original." = '')";
+                    $vlastni_zapis_txt = $textovy_sloupec
+                        ? "(".$sloupec_original." IS NULL OR ".$sloupec_original." = '')"
+                        : "(".$sloupec_original." IS NULL)";
                     $vlastni_zapis = true;
                 }
 
                 if($filtr[1] == "is_not_empty") {
-                    $vlastni_zapis_txt = "(".$sloupec_original." IS NOT NULL AND ".$sloupec_original." != '')";
+                    $vlastni_zapis_txt = $textovy_sloupec
+                        ? "(".$sloupec_original." IS NOT NULL AND ".$sloupec_original." != '')"
+                        : "(".$sloupec_original." IS NOT NULL)";
                     $vlastni_zapis = true;
                 }
 

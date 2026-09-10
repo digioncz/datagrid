@@ -349,7 +349,8 @@
                             {/foreach}
                         </select>
                     {elseif $col->filter_type == "date_range" or $col->filter_type == "datetime_range"}
-                        {if isset($filtrovani[$col->col])}{var $cast_datum = explode('||', $filtrovani[$col->col][2])}{/if}
+                        {* '||' na konci zaruci obe casti i u hodnoty bez oddelovace - datovy sloupec lze pres URL podvrhnout s jinym operatorem nez special_date *}
+                        {if isset($filtrovani[$col->col])}{var $cast_datum = explode('||', $filtrovani[$col->col][2] . '||')}{/if}
                         <input class="filter_date_sum search_{$col->type}" type="hidden" name="{$listParamPrefix}s[{$col->col}]" value="{if isset($filtrovani[$col->col])}{$filtrovani[$col->col][2]}{/if}" />
                         <input class="filter_date_1 search_{$col->type}" placeholder="datum{if $col->filter_type == "datetime_range"} a čas{/if} od" style="width: 100%;" type="text" value="{if isset($filtrovani[$col->col])}{$cast_datum[0]}{/if}" />
                         <input class="filter_date_2 search_{$col->type}" placeholder="datum{if $col->filter_type == "datetime_range"} a čas{/if} do" style="width: 100%;" type="text" value="{if isset($filtrovani[$col->col])}{$cast_datum[1]}{/if}" />
