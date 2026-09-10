@@ -263,8 +263,9 @@ class ListFactory extends Control
     }
 
 
-    public function addSimpleAction($name, $link) {
-        $this->list["group_actions"][] = (object)['name' => $name, 'link' => $link];
+    // $show_alert_on_confirm = false u akci, ktere rovnou presmerovavaji (vraci 'presmerovani') - hlaska o spusteni tam nema smysl
+    public function addSimpleAction($name, $link, $show_alert_on_confirm = true) {
+        $this->list["group_actions"][] = (object)['name' => $name, 'link' => $link, 'show_alert_on_confirm' => (bool) $show_alert_on_confirm];
     }
 
 

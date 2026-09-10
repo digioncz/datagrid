@@ -157,7 +157,8 @@
         // kliknut na hromadnou akci - vse scopovane
         $(doGroupActionId).click(function() {
 
-            var url_akce = $(groupActionLinkId + ' option:selected').val();
+            var volba = $(groupActionLinkId + ' option:selected');
+            var url_akce = volba.val();
 
             if (url_akce === '') {
                 alert('Nebyla vybraná žádná akce');
@@ -171,7 +172,10 @@
                 }
             });
 
-            alert('Akce byla spuštěna. Klikněte na OK a počkejte na potvrzení dokončení akce.');
+            // chybejici atribut = zobrazit, aby se puvodni chovani zachovalo
+            if (volba.data('showAlertOnConfirm') != 0) {
+                alert('Akce byla spuštěna. Klikněte na OK a počkejte na potvrzení dokončení akce.');
+            }
 
             $.post(url_akce, { ids: ids, _sec: groupActionToken })
                 .done(function(data) {
@@ -429,7 +433,7 @@
         <td colspan="{$colspan_celkem}">Všechny zaškrtnuté: <select id="group_action_link-{$digionList->getUniqueId()}" name="group_action_link">
                 <option value="">-- vyberte --</option>
                 {foreach $group_actions as $group_action}
-                    <option value="{$group_action->link}">{$group_action->name}</option>
+                    <option value="{$group_action->link}" data-show-alert-on-confirm="{$group_action->show_alert_on_confirm ? 1 : 0}">{$group_action->name}</option>
                 {/foreach}
             </select>
             <a id="doGroupAction-{$digionList->getUniqueId()}" class="btn btn-sm btn-success">Proveď</a>

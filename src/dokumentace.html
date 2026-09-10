@@ -318,8 +318,11 @@ $list-&gt;addSortableColumn('k_poradi'); // pouzitelne v URL: ?sort=k_poradi</co
                 </div>
 
                 <div class="method-def">
-                    <code class="signature">addSimpleAction(string $name, string $link): void</code>
+                    <code class="signature">addSimpleAction(string $name, string $link, bool $show_alert_on_confirm = true): void</code>
                     <div class="desc">Přidá položku do dropdownu hromadných akcí. Kliknutí pošle POST s polem <code>ids</code> vybraných řádků (a CSRF tokenem <code>_sec</code>) na absolutní URL (<code>link('//akce')</code>).</div>
+                    <ul class="params">
+                        <li><code>$show_alert_on_confirm</code> — zobrazit hlášku „Akce byla spuštěna…“ po kliknutí na Proveď. Nastavte <code>false</code> u akcí, které v odpovědi vrací <code>presmerovani</code> a rovnou přesměrovávají — hláška tam jen překáží.</li>
+                    </ul>
                 </div>
 
                 <div class="method-def">
