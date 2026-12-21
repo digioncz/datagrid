@@ -58,7 +58,6 @@ class ListFactory extends Control
         'same', 'not_same',
         'like', 'not_like',
         'is_empty', 'is_not_empty',
-        'is_null', 'is_not_null',
         'smaller', 'smaller_equal',
         'bigger', 'bigger_equal',
         'special_date',
@@ -434,6 +433,11 @@ class ListFactory extends Control
         // scoped parametr komponenty - kazdy list ma sveho quick-filtra nezavisle
         $quickFilter = $this->getParameter('quickfilter');
 
+        // pole misto retezce (quickfilter[]=x) nelze pouzit jako klic - skoncilo by TypeError
+        if(!is_scalar($quickFilter)) {
+            $quickFilter = null;
+        }
+
         if($quickFilter !== null) {
 
             if(!isset($this->quickFilters[$quickFilter])) {
@@ -549,6 +553,23 @@ class ListFactory extends Control
         // pouze scoped parametry teto komponenty - zaruci nezavislost vice listu na jedne strance
         $parameters = array_merge($this->internalParameters, $this->getParameters());
 
+        // tvar parametru z URL neni zaruceny (sort[]=x, s=abc, s[col][]=x) - nespravny typ zahodit,
+        // jinak zpracovani konci TypeError nebo warningy
+        foreach(['sort', 'sort_w'] as $klic) {
+            if(isset($parameters[$klic]) && !is_scalar($parameters[$klic])) {
+                unset($parameters[$klic]);
+            }
+        }
+        foreach(['s', 'stype'] as $klic) {
+            if(!isset($parameters[$klic])) {
+                continue;
+            }
+            if(!is_array($parameters[$klic])) {
+                unset($parameters[$klic]);
+                continue;
+            }
+            $parameters[$klic] = array_filter($parameters[$klic], fn($v) => $v === null || is_scalar($v));
+        }
 
         // odstranit veci, ktere si posila Nette protoze by mohlo dojit k zmateni
         if(isset($parameters["action"])) { unset($parameters["action"]); }
@@ -571,7 +592,7 @@ class ListFactory extends Control
         $filtrovani_pole = [];
 
 
-        if(isset($parameters['stype'])) {
+        if(isset($parameters['stype'], $parameters['s'])) {
 
             // pripravim si vsechny sloupce, ktere tam jsou pod jejich posledni index
 
@@ -780,15 +801,6 @@ class ListFactory extends Control
                     $operator = "> ?";
                 }
 
-                // zrejme deprecated a mozno odebrat
-                if($filtr[1] == "is_null") {
-                    $operator = "IS NULL";
-                }
-
-                if($filtr[1] == "is_not_null") {
-                    $operator = "IS NOT NULL";
-                }
-
 
                 if($filtr[1] == "special_date") {
                     $h = explode("||", $hodnota);
@@ -798,7 +810,7 @@ class ListFactory extends Control
                         $h[0] = '1970-01-01';
                     }
 
-                    if($h[1] == "") {
+                    if(!isset($h[1]) || $h[1] == "") {
                         $h[1] = '2099-01-01';
                     }
 
@@ -941,8 +953,9 @@ class ListFactory extends Control
             $this->template->paginator = $paginator;
 
 
-        $sloupec_razeni = $this->getParameter('sort');
-        $sloupec_razeni_smer = strtoupper((string)$this->getParameter('sort_w'));
+        // z $parameters - tam uz je overeny tvar (viz vyse)
+        $sloupec_razeni = $parameters['sort'] ?? null;
+        $sloupec_razeni_smer = strtoupper((string)($parameters['sort_w'] ?? ''));
 
         // whitelist smeru razeni - ochrana proti SQL injection pres $_GET['sort_w']
         if(!in_array($sloupec_razeni_smer, ['ASC', 'DESC'], true)) {
