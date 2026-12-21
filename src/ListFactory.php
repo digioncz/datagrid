@@ -124,9 +124,9 @@ class ListFactory extends Control
 
                 $nazev = 'export_'.date('Y-m-d_Hi').'.csv';
 
-                $httpResponse->setHeader('Pragma', 'public');
+                // export obsahuje data z administrace - nesmi zustat v cache prohlizece ani sdilene proxy
                 $httpResponse->setHeader('Expires', '0');
-                $httpResponse->setHeader('Cache-Control', 'must-revalidate, post-check=0, pre-check=0');
+                $httpResponse->setHeader('Cache-Control', 'private, no-store');
                 $httpResponse->setHeader('Content-Description', 'File Transfer');
                 $httpResponse->setHeader('Content-Type', 'text/csv; charset=UTF-8');
                 $httpResponse->setHeader('Content-Disposition', 'attachment; filename="'.$nazev.'"');
