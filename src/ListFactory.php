@@ -137,7 +137,9 @@ class ListFactory extends Control
                 // BOM kvuli korektnimu UTF-8 v Excelu
                 fwrite($fp, chr(0xEF).chr(0xBB).chr(0xBF));
 
-                fputcsv($fp, $head, ';');
+                // prazdny escape znak - s vychozim '\' zustane uvozovka za zpetnym lomitkem nezdvojena,
+                // Excel na ni bunku ukonci a zbytek hodnoty nacte jako dalsi bunky (obejiti ochrany proti vzorcum nize)
+                fputcsv($fp, $head, ';', '"', '');
 
                 foreach($exportData as $val) {
                     $radek = [];
@@ -150,7 +152,7 @@ class ListFactory extends Control
                         }
                         $radek[] = $bunka;
                     }
-                    fputcsv($fp, $radek, ';');
+                    fputcsv($fp, $radek, ';', '"', '');
                 }
 
                 fclose($fp);

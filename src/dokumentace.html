@@ -382,7 +382,7 @@ $list-&gt;addSortableColumn('k_poradi'); // pouzitelne v URL: ?sort=k_poradi</co
 
                 <div class="method-def">
                     <code class="signature">setRowClass(callable $callback): void</code>
-                    <div class="desc">Callback, který pro každý řádek vrací CSS třídu (nebo prázdný řetězec). Výsledek jde do <code>class</code> atributu bez escapování.</div>
+                    <div class="desc">Callback, který pro každý řádek vrací CSS třídu (nebo prázdný řetězec). Výsledek se do <code>class</code> atributu vypisuje escapovaný.</div>
                     <pre style="margin-top: 0.5rem;"><code class="language-php">$list-&gt;setRowClass(function($row) {
     if ($row['stav'] === 'chyba') return 'table-danger';
     if ($row['stav'] === 'hotovo') return 'table-success';
@@ -769,7 +769,7 @@ $list-&gt;setApiParams(
                     <li><strong><code>setCustomHtml</code></strong> — vkládá HTML bez escapování, nepoužívat s uživatelským vstupem.</li>
                     <li><strong><code>setRenderer</code></strong> — výstup callbacku jde bez escapování, uvnitř musíte volat <code>htmlspecialchars</code>.</li>
                     <li><strong><code>disableEscaping()</code></strong> — vypne escape, používat jen s důvěryhodným obsahem.</li>
-                    <li><strong><code>onclick</code> parametr <code>addButton</code></strong> — jde bez escapování do JS kontextu.</li>
+                    <li><strong><code>onclick</code> parametr <code>addButton</code></strong> — je to JS kód; knihovna ho escapuje jen pro HTML atribut. Hodnoty vkládané do JS řetězce musíte ošetřit sami.</li>
                     <li><strong>API režim</strong> — pokud máte <code>$check_certificate = false</code>, spojení je náchylné k MitM útoku. Používejte jen v testu.</li>
                 </ul>
             </section>
