@@ -766,6 +766,8 @@ $list-&gt;setApiParams(
                 <h4>Co je zodpovědnost vývojáře</h4>
                 <ul>
                     <li><strong>Ověření CSRF tokenu</strong> — datagrid token vygeneruje a JS ho odešle, ale v handleru hromadné akce ho <strong>musíte ověřit</strong> přes <code>$datagrid-&gt;verifyToken($request-&gt;getPost('_sec'))</code>. Bez toho ochrana není aktivní. (<code>handleExport</code> je GET a needělá změny stavu, token nepotřebuje.)</li>
+                    <li><strong>Oprávnění k ID v hromadných akcích</strong> — pole <code>ids</code> posílá klient a může ho změnit. CSRF token říká jen to, že požadavek přišel z vaší stránky; handler musí sám ověřit, že uživatel smí měnit každý zaslaný záznam.</li>
+                    <li><strong>SQL v <code>setSql</code>, <code>groupBy</code>, <code>setDefaultSort</code> a <code>addSortableColumn</code></strong> — argument se do dotazu vkládá beze změny. Nikdy do něj neskládejte hodnotu z požadavku; proměnné hodnoty předávejte přes druhý argument <code>setSql($sql, $params)</code>, ne přes <code>addslashes()</code>.</li>
                     <li><strong><code>setCustomHtml</code></strong> — vkládá HTML bez escapování, nepoužívat s uživatelským vstupem.</li>
                     <li><strong><code>setRenderer</code></strong> — výstup callbacku jde bez escapování, uvnitř musíte volat <code>htmlspecialchars</code>.</li>
                     <li><strong><code>disableEscaping()</code></strong> — vypne escape, používat jen s důvěryhodným obsahem.</li>
@@ -879,7 +881,17 @@ class ObjednavkyPresenter extends Presenter
 
     public function renderOznacitOdeslane(): void
     {
-        $ids = $_POST['ids'] ?? [];
+        $request = $this-&gt;getHttpRequest();
+
+        // CSRF token hromadne akce - JS ho posila v POST poli `_sec`
+        if (!$this['seznamObjednavek']-&gt;verifyToken($request-&gt;getPost('_sec'))) {
+            $this-&gt;error('Neplatný CSRF token.', 403);
+        }
+
+        // ID posila klient a muze je zmenit - sem patri kontrola, ze prihlaseny
+        // uzivatel smi menit vsechny zaslane objednavky (role, vlastnictvi zaznamu)
+        $ids = array_map('intval', (array) $request-&gt;getPost('ids'));
+
         $this-&gt;database-&gt;table('objednavky')
             -&gt;where('id', $ids)
             -&gt;update(['stav' =&gt; 'odeslano', 'datum_odeslani' =&gt; new \DateTime()]);
