@@ -59,8 +59,8 @@
 </style>
 
 {if $list->includeJqueryUi == true}
-    <link rel="stylesheet" href="//code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css">
-    <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.js"></script>
+    <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.3/themes/base/jquery-ui.css" integrity="sha384-zJHdmJG8pQFeMbII6GI9TGB57uImga11XfVmJMfVENRo3I8Vr8CuJOpSdKLEuHgJ" crossorigin="anonymous">
+    <script src="https://code.jquery.com/ui/1.13.3/jquery-ui.min.js" integrity="sha384-oVpH0DXO9nadZxTmPSQo3YwWqfN/Up9aRDHCxLrw8A2LjkFNcM/XILw4KGMaL95z" crossorigin="anonymous"></script>
 
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-ui-timepicker-addon/1.6.3/jquery-ui-timepicker-addon.min.js" integrity="sha512-s5u/JBtkPg+Ff2WEr49/cJsod95UgLHbC00N/GglqdQuLnYhALncz8ZHiW/LxDRGduijLKzeYb7Aal9h3codZA==" crossorigin="anonymous"></script>
@@ -172,15 +172,24 @@
                 }
             });
 
+            if (ids.length === 0) {
+                alert('Není zaškrtnutý žádný řádek');
+                return false;
+            }
+
             // chybejici atribut = zobrazit, aby se puvodni chovani zachovalo
             if (volba.data('showAlertOnConfirm') != 0) {
                 alert('Akce byla spuštěna. Klikněte na OK a počkejte na potvrzení dokončení akce.');
             }
 
-            $.post(url_akce, { ids: ids, _sec: groupActionToken })
+            $.post(url_akce, { _sec: groupActionToken, pocet: ids.length, ids: ids })
                 .done(function(data) {
-                    if (data.presmerovani) {
-                        window.location.replace(data.presmerovani);
+                    // 'redirect' posila Nette u AJAXu misto presmerovani, typicky po vyprseni prihlaseni
+                    var cil = data && (data.presmerovani || data.redirect);
+                    if (cil) {
+                        window.location.replace(cil);
+                    } else if (!data || typeof data.hlaska === 'undefined') {
+                        alert('Akce neproběhla, server vrátil neočekávanou odpověď. Obnovte stránku a zkuste to znovu.');
                     } else {
                         $(scope + ' .ids').each(function() {
                             $(this).prop('checked', false);
@@ -417,10 +426,10 @@
                             {var $hodnota_id = $row[$action->params['id']]}
                         {/if}
 
-                        {* onclick je JS kod od vyvojare - escapuje se jen pro kontext HTML atributu (bez dvojiteho kodovani jiz hotovych entit);
+                        {* onclick je JS kod od vyvojare - escapuje se jen pro kontext HTML atributu;
                            ENT_SUBSTITUTE - bez nej vrati htmlspecialchars u neplatneho UTF-8 prazdny retezec a potvrzeni akce by tise zmizelo;
                            priznaky se scitaji (+), protoze Latte 2 bere | i uvnitr zavorek jako oddelovac filtru *}
-                        <a href="{plink $action->link $hodnota_id}" {if isset($action->params['onclick'])}onclick="{=htmlspecialchars($action->params['onclick'], \ENT_QUOTES + \ENT_SUBSTITUTE, 'UTF-8', false)|noescape}"{/if} class="{if isset($action->css_class)}{$action->css_class}{else}tlacitko{/if}">{$action->name}</a>
+                        <a href="{plink $action->link $hodnota_id}" {if isset($action->params['onclick'])}onclick="{=htmlspecialchars($action->params['onclick'], \ENT_QUOTES + \ENT_SUBSTITUTE, 'UTF-8')|noescape}"{/if} class="{if isset($action->css_class)}{$action->css_class}{else}tlacitko{/if}">{$action->name}</a>
                     {/foreach}
                 </td>
             {else}

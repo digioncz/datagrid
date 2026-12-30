@@ -50,6 +50,9 @@ class ListFactory extends Control
 
     private bool $prepared = false;
 
+    // nejvyssi pocet radku pro volbu "vse" a export vseho (null = bez omezeni)
+    private ?int $maxRows = null;
+
     // whitelist sloupcu, podle kterych lze radit i kdyz nejsou pridany pres addColumn (musi vsak byt v SQL)
     private array $allowedExtraSortColumns = [];
 
@@ -226,6 +229,11 @@ class ListFactory extends Control
 
     }
 
+    // "vse" pak strankuje po $max radcich, export vseho nad limit skonci chybou 413 (nikdy se tise neorizne)
+    public function setMaxRows(?int $max): void {
+        $this->maxRows = $max;
+    }
+
     // return instance of Column by col key
     public function getColumn($col) {
 
@@ -347,7 +355,8 @@ class ListFactory extends Control
         }
 
         $this->list["sql"] = $sql;
-        $this->list["sql_params"] = $params;
+        // klice pole (napr. z $_GET) by Nette vlozila do dotazu jako SQL; IN (?) klice nepotrebuje
+        $this->list["sql_params"] = array_map(fn($p) => is_array($p) ? array_values($p) : $p, $params);
 
     }
 
@@ -460,6 +469,46 @@ class ListFactory extends Control
 
     }
 
+    // disableFilter() a nabidka selectu plati i pro parametry z URL, nejen ve formulari.
+    // Hodnoty aktivniho rychleho filtru urcil vyvojar a odkazy na razeni a stranky je do URL opisuji - ty projdou vzdy.
+    private function omezitFiltryZUrl(array $parameters): array
+    {
+        if(!is_array($parameters['s'] ?? null) || !is_array($parameters['stype'] ?? null)) {
+            return $parameters;
+        }
+
+        foreach($this->list["columns"] as $klic => $col) {
+
+            $hodnota = $parameters['s'][$klic] ?? '';
+            $operator = $parameters['stype'][$klic] ?? '';
+
+            $rychly_s = $this->internalParameters['s'][$klic] ?? null;
+            $rychly_stype = $this->internalParameters['stype'][$klic] ?? null;
+            if(is_scalar($rychly_s) && $hodnota === (string)$rychly_s && $operator === $rychly_stype) {
+                continue;
+            }
+
+            $povoleno = $col->filter;
+            if($povoleno && $col->filter_type === 'select') {
+                $povoleno = $operator === $col->filter_mode
+                    && is_scalar($hodnota)
+                    && ($hodnota === '' || array_key_exists((string)$hodnota, $col->filter_data));
+            }
+
+            if(!$povoleno) {
+                unset($parameters['s'][$klic], $parameters['stype'][$klic]);
+            }
+
+        }
+
+        // prazdne pole by v array_merge prepsalo rychly filtr
+        if($parameters['s'] === []) {
+            unset($parameters['s'], $parameters['stype']);
+        }
+
+        return $parameters;
+    }
+
     public function defaultHideSearch($status) {
         $this->defaultHideSearch = $status;    
     }
@@ -551,7 +600,7 @@ class ListFactory extends Control
         }
 
         // pouze scoped parametry teto komponenty - zaruci nezavislost vice listu na jedne strance
-        $parameters = array_merge($this->internalParameters, $this->getParameters());
+        $parameters = array_merge($this->internalParameters, $this->omezitFiltryZUrl($this->getParameters()));
 
         // tvar parametru z URL neni zaruceny (sort[]=x, s=abc, s[col][]=x) - nespravny typ zahodit,
         // jinak zpracovani konci TypeError nebo warningy
@@ -871,6 +920,7 @@ class ListFactory extends Control
         } else {
             // COUNT pres subquery - robustni vuci JOINum (vc. duplicitnich nazvu sloupcu), GROUP BY, aliasum i slozitym WHERE
             $sql_strankovani = $this->sestavitCountDotaz($sql);
+            $this->overitPocetParametru($sql_strankovani);
 
             if($this->dataSourceType == 'nette_database') {
                 $pocet = $this->database->query($sql_strankovani, ...$this->list["sql_params"])->fetchField();
@@ -920,6 +970,14 @@ class ListFactory extends Control
         $zobrazit_vse = ($this->per_page === 'all');
         if($zobrazit_vse) {
             $this->per_page = max((int)$pocet, 1);
+            if($this->maxRows !== null && $pocet > $this->maxRows) {
+                $this->per_page = $this->maxRows;
+                $zobrazit_vse = false;
+            }
+        }
+
+        if(isset($this->list['export_all']) && $this->maxRows !== null && $pocet > $this->maxRows) {
+            $this->getPresenter()->error('Export je omezen na '.$this->maxRows.' řádků, výběr jich má '.$pocet.'. Zužte ho filtrem.', 413);
         }
 
         $this->template->pocet_radku_celkem = $pocet;
@@ -964,7 +1022,7 @@ class ListFactory extends Control
 
         // whitelist sloupce razeni - povolen pouze sloupec z addColumn nebo explicitne pres addSortableColumn
         if($sloupec_razeni) {
-            $is_registered = array_key_exists($sloupec_razeni, $this->list["columns"]);
+            $is_registered = array_key_exists($sloupec_razeni, $this->list["columns"]) && $this->list["columns"][$sloupec_razeni]->sort;
             $is_extra_sortable = array_key_exists($sloupec_razeni, $this->allowedExtraSortColumns);
             if(!$is_registered && !$is_extra_sortable) {
                 // neznamy sloupec - ignorovat misto shozeni, spadneme na default razeni
@@ -1019,6 +1077,8 @@ class ListFactory extends Control
 
 
 
+
+        $this->overitPocetParametru($sql);
 
         if($this->dataSourceType == 'nette_database') {
             $rows = $this->database->query($sql, ...$this->list["sql_params"])->fetchAll();
@@ -1146,13 +1206,30 @@ class ListFactory extends Control
         $jeDistinct = (bool)preg_match('/^\s*SELECT\s+DISTINCT(ROW)?\b/i', $sql);
         $fromPos = $this->findMainFromPos($sql);
 
-        if (!$jeDistinct && $fromPos !== null) {
+        // zastupny znak ? pred FROM: zkracenim by zmizel, jeho parametr ale ne -> prebytecna hodnota by se dostala do SQL
+        $maParametr = $fromPos !== null && strpos(substr($sql, 0, $fromPos), '?') !== false;
+
+        if (!$jeDistinct && $fromPos !== null && !$maParametr) {
             $vnitrni = 'SELECT 1 ' . substr($sql, $fromPos);
         } else {
             $vnitrni = $sql;
         }
 
         return "SELECT COUNT(*) FROM (" . $vnitrni . ") AS _count_table";
+    }
+
+    // Nette prebytecny textovy parametr nehlasi jako chybu, ale vlozi ho do dotazu jako SQL.
+    // Retezce a komentare se preskakuji stejne jako v Nette\Database\SqlPreprocessor. Doctrine si pocet hlida sama.
+    private function overitPocetParametru(string $sql): void {
+        if($this->dataSourceType == 'doctrine') { return; }
+
+        preg_match_all('~\'[^\']*+\'|"[^"]*+"|/\*.*?\*/|--[^\n]*|(\?)~s', $sql, $nalezeno);
+        $ocekavano = count(array_filter($nalezeno[1]));
+        $predano = count($this->list["sql_params"]);
+
+        if($ocekavano !== $predano) {
+            $this->vyvolatChybu("Počet zástupných znaků v SQL (".$ocekavano.") neodpovídá počtu parametrů (".$predano.")");
+        }
     }
 
     public static function vyvolatChybu($chyba) {
