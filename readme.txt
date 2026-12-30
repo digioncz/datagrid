@@ -1,1 +1,3 @@
-verze 1.1
+verze 1.8.8
+
+Kompletni dokumentace: src/dokumentace.html
